@@ -6,6 +6,7 @@ require('./config/db');
 const serviciosRoutes = require('./routes/serviciosRoutes');
 const equiposRoutes = require('./routes/equiposRoutes');
 const itemsRoutes = require('./routes/itemsRoutes');
+const movimientosRoutes = require('./routes/movimientosRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,6 +21,7 @@ app.get('/', (req, res) => {
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/equipos', equiposRoutes);
 app.use('/api/items', itemsRoutes);
+app.use('/api/movimientos', movimientosRoutes);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
