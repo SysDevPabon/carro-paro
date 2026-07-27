@@ -3,6 +3,9 @@ const cors = require('cors');
 require('dotenv').config();
 require('./config/db');
 
+const serviciosRoutes = require('./routes/serviciosRoutes');
+const equiposRoutes = require('./routes/equiposRoutes');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -12,6 +15,9 @@ app.use(express.json());
 app.get('/', (req, res) => {
   res.json({ mensaje: '🚑 API Carro de Paro funcionando' });
 });
+
+app.use('/api/servicios', serviciosRoutes);
+app.use('/api/equipos', equiposRoutes);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
