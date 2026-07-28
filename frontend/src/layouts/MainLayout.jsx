@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Truck, ClipboardList, ArrowUpDown,
+  LayoutDashboard, HeartPulse, ClipboardList, ArrowUpDown,
   RefreshCw, CheckSquare, Building2, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/equipos', label: 'Equipos de Emergencia', icon: Truck },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse },
   { path: '/items', label: 'Inventario', icon: ClipboardList },
   { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown },
   { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw },
@@ -27,7 +27,7 @@ export default function MainLayout({ children }) {
         <div className="p-4 border-b border-gray-700">
           {sidebarOpen ? (
             <div>
-              <p className="text-sm font-semibold text-white">🚨 Equipos Emergencia</p>
+              <p className="text-sm font-semibold text-white">🚨 Equipos de Emergencia</p>
               <p className="text-xs text-gray-400">Clínica Pabón</p>
             </div>
           ) : (
