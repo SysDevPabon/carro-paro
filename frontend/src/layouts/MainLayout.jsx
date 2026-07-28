@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import {
+  LayoutDashboard, Truck, ClipboardList, ArrowUpDown,
+  RefreshCw, CheckSquare, Building2, ChevronLeft, ChevronRight
+} from 'lucide-react';
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: '⬛' },
-  { path: '/equipos', label: 'Equipos', icon: '🚑' },
-  { path: '/items', label: 'Inventario', icon: '📋' },
-  { path: '/movimientos', label: 'Movimientos', icon: '📤' },
-  { path: '/reposiciones', label: 'Reposiciones', icon: '🔄' },
-  { path: '/verificaciones', label: 'Verificaciones', icon: '✅' },
-  { path: '/servicios', label: 'Servicios', icon: '🏥' },
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: Truck },
+  { path: '/items', label: 'Inventario', icon: ClipboardList },
+  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown },
+  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw },
+  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare },
+  { path: '/servicios', label: 'Servicios', icon: Building2 },
 ];
 
 export default function MainLayout({ children }) {
@@ -18,13 +22,13 @@ export default function MainLayout({ children }) {
   return (
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-56' : 'w-16'} bg-gray-900 text-white transition-all duration-300 flex flex-col`}>
+      <div className={`${sidebarOpen ? 'w-60' : 'w-16'} bg-gray-900 text-white transition-all duration-300 flex flex-col`}>
         {/* Logo */}
         <div className="p-4 border-b border-gray-700">
           {sidebarOpen ? (
             <div>
               <p className="text-sm font-semibold text-white">🚨 Equipos Emergencia</p>
-              <p className="text-xs text-gray-400">Clínica Cardiovascular</p>
+              <p className="text-xs text-gray-400">Clínica Pabón</p>
             </div>
           ) : (
             <p className="text-lg text-center">🚨</p>
@@ -33,28 +37,31 @@ export default function MainLayout({ children }) {
 
         {/* Nav */}
         <nav className="flex-1 py-4">
-          {navItems.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`flex items-center gap-3 px-4 py-3 text-sm transition-colors
-                ${location.pathname === item.path
-                  ? 'bg-blue-600 text-white'
-                  : 'text-gray-300 hover:bg-gray-700 hover:text-white'
-                }`}
-            >
-              <span>{item.icon}</span>
-              {sidebarOpen && <span>{item.label}</span>}
-            </Link>
-          ))}
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`flex items-center gap-3 px-4 py-3 text-sm transition-colors
+                  ${location.pathname === item.path
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-300 hover:bg-gray-700 hover:text-white'
+                  }`}
+              >
+                <Icon size={18} />
+                {sidebarOpen && <span>{item.label}</span>}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Toggle */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-4 text-gray-400 hover:text-white border-t border-gray-700 text-sm"
+          className="p-4 text-gray-400 hover:text-white border-t border-gray-700 flex items-center gap-2 text-sm"
         >
-          {sidebarOpen ? '← Cerrar' : '→'}
+          {sidebarOpen ? <><ChevronLeft size={16} /><span>Cerrar</span></> : <ChevronRight size={16} />}
         </button>
       </div>
 
