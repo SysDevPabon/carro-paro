@@ -1,0 +1,104 @@
+const pool = require('../config/db');
+
+// Obtener todas las verificaciones
+const getVerificaciones = async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT v.*,
+        e.nombre as equipo_nombre, e.tipo as equipo_tipo,
+        u1.nombre as usuario_entrega_nombre,
+        u2.nombre as usuario_recepcion_nombre
+      FROM verificaciones v
+      LEFT JOIN equipos_emergencia e ON v.equipo_id = e.id
+      LEFT JOIN usuarios u1 ON v.usuario_entrega = u1.id
+      LEFT JOIN usuarios u2 ON v.usuario_recepcion = u2.id
+      ORDER BY v.fecha_hora DESC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Obtener verificaciones por equipo
+const getVerificacionesByEquipo = async (req, res) => {
+  try {
+    const { equipo_id } = req.params;
+    const result = await pool.query(`
+      SELECT v.*,
+        u1.nombre as usuario_entrega_nombre,
+        u2.nombre as usuario_recepcion_nombre
+      FROM verificaciones v
+      LEFT JOIN usuarios u1 ON v.usuario_entrega = u1.id
+      LEFT JOIN usuarios u2 ON v.usuario_recepcion = u2.id
+      WHERE v.equipo_id = $1
+      ORDER BY v.fecha_hora DESC
+    `, [equipo_id]);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Obtener verificacion por ID
+const getVerificacionById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(`
+      SELECT v.*,
+        e.nombre as equipo_nombre,
+        u1.nombre as usuario_entrega_nombre,
+        u2.nombre as usuario_recepcion_nombre
+      FROM verificaciones v
+      LEFT JOIN equipos_emergencia e ON v.equipo_id = e.id
+      LEFT JOIN usuarios u1 ON v.usuario_entrega = u1.id
+      LEFT JOIN usuarios u2 ON v.usuario_recepcion = u2.id
+      WHERE v.id = $1
+    `, [id]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Verificacion no encontrada' });
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Crear verificacion
+const createVerificacion = async (req, res) => {
+  try {
+    const {
+      equipo_id, usuario_entrega, usuario_recepcion,
+      tipo, estado_carro, num_candado, observaciones
+    } = req.body;
+    const result = await pool.query(`
+      INSERT INTO verificaciones 
+        (equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones)
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+    `, [equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones]);
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Verificaciones de hoy
+const getVerificacionesHoy = async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT v.*,
+        e.nombre as equipo_nombre,
+        u1.nombre as usuario_entrega_nombre,
+        u2.nombre as usuario_recepcion_nombre
+      FROM verificaciones v
+      LEFT JOIN equipos_emergencia e ON v.equipo_id = e.id
+      LEFT JOIN usuarios u1 ON v.usuario_entrega = u1.id
+      LEFT JOIN usuarios u2 ON v.usuario_recepcion = u2.id
+      WHERE DATE(v.fecha_hora) = CURRENT_DATE
+      ORDER BY v.fecha_hora DESC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = { getVerificaciones, getVerificacionesByEquipo, getVerificacionById, createVerificacion, getVerificacionesHoy };
