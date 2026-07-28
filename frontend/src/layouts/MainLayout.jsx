@@ -1,23 +1,35 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, HeartPulse, ClipboardList, ArrowUpDown,
-  RefreshCw, CheckSquare, Building2, ChevronLeft, ChevronRight
+  RefreshCw, CheckSquare, Building2, Users, ChevronLeft,
+  ChevronRight, LogOut
 } from 'lucide-react';
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse },
-  { path: '/items', label: 'Inventario', icon: ClipboardList },
-  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown },
-  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw },
-  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare },
-  { path: '/servicios', label: 'Servicios', icon: Building2 },
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermera', 'farmacia', 'supervisor'] },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermera', 'supervisor'] },
+  { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermera', 'farmacia', 'supervisor'] },
+  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermera', 'supervisor'] },
+  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, roles: ['admin', 'farmacia', 'supervisor'] },
+  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, roles: ['admin', 'enfermera', 'supervisor'] },
+  { path: '/servicios', label: 'Servicios', icon: Building2, roles: ['admin'] },
+  { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
 ];
 
 export default function MainLayout({ children }) {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { usuario, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  const itemsFiltrados = navItems.filter(item => item.roles.includes(usuario?.rol));
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -27,8 +39,8 @@ export default function MainLayout({ children }) {
         <div className="p-4 border-b border-gray-700">
           {sidebarOpen ? (
             <div>
-              <p className="text-sm font-semibold text-white">🚨 Equipos de Emergencia</p>
-              <p className="text-xs text-gray-400">Clínica Pabón</p>
+              <p className="text-sm font-semibold text-white">🚨 Equipos Emergencia</p>
+              <p className="text-xs text-gray-400">Clínica Cardiovascular Pabón</p>
             </div>
           ) : (
             <p className="text-lg text-center">🚨</p>
@@ -37,7 +49,7 @@ export default function MainLayout({ children }) {
 
         {/* Nav */}
         <nav className="flex-1 py-4">
-          {navItems.map((item) => {
+          {itemsFiltrados.map((item) => {
             const Icon = item.icon;
             return (
               <Link
@@ -56,31 +68,46 @@ export default function MainLayout({ children }) {
           })}
         </nav>
 
-        {/* Toggle */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-4 text-gray-400 hover:text-white border-t border-gray-700 flex items-center gap-2 text-sm"
-        >
-          {sidebarOpen ? <><ChevronLeft size={16} /><span>Cerrar</span></> : <ChevronRight size={16} />}
-        </button>
+        {/* Usuario y logout */}
+        <div className="border-t border-gray-700">
+          {sidebarOpen && (
+            <div className="px-4 py-3 flex items-center gap-3">
+              <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                {usuario?.nombre?.charAt(0)}
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-xs font-medium text-white truncate">{usuario?.nombre}</p>
+                <p className="text-xs text-gray-400 capitalize">{usuario?.rol}</p>
+              </div>
+            </div>
+          )}
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-gray-700 text-sm transition-colors"
+          >
+            <LogOut size={18} />
+            {sidebarOpen && <span>Cerrar sesión</span>}
+          </button>
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="w-full flex items-center gap-2 px-4 py-3 text-gray-400 hover:text-white border-t border-gray-700 text-sm"
+          >
+            {sidebarOpen ? <><ChevronLeft size={16} /><span>Cerrar</span></> : <ChevronRight size={16} />}
+          </button>
+        </div>
       </div>
 
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Topbar */}
         <div className="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center">
-          <h1 className="text-lg font-semibold text-gray-800">
-            Sistema de Equipos de Emergencia
-          </h1>
+          <h1 className="text-lg font-semibold text-gray-800">Sistema de Equipos de Emergencia</h1>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-500">Christian Fernando Albornoz</span>
+            <span className="text-sm text-gray-500">{usuario?.nombre}</span>
             <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
-              CF
+              {usuario?.nombre?.charAt(0)}
             </div>
           </div>
         </div>
-
-        {/* Page content */}
         <main className="flex-1 overflow-y-auto p-6">
           {children}
         </main>

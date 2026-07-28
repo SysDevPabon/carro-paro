@@ -7,6 +7,28 @@ const api = axios.create({
   },
 });
 
+// Interceptor — agrega el token automáticamente a cada petición
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Interceptor — si el token expira redirige al login
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('usuario');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
 // Servicios
 export const getServicios = () => api.get('/servicios');
 export const createServicio = (data) => api.post('/servicios', data);
@@ -34,11 +56,19 @@ export const createMovimiento = (data) => api.post('/movimientos', data);
 
 // Reposiciones
 export const getReposiciones = () => api.get('/reposiciones');
+export const getReposicionesByMovimiento = (movimiento_id) => api.get(`/reposiciones/movimiento/${movimiento_id}`);
 export const createReposicion = (data) => api.post('/reposiciones', data);
 
 // Verificaciones
 export const getVerificaciones = () => api.get('/verificaciones');
 export const getVerificacionesHoy = () => api.get('/verificaciones/hoy');
 export const createVerificacion = (data) => api.post('/verificaciones', data);
+
+// Usuarios
+export const getUsuarios = () => api.get('/usuarios');
+export const createUsuario = (data) => api.post('/usuarios', data);
+export const updateUsuario = (id, data) => api.put(`/usuarios/${id}`, data);
+export const cambiarPassword = (id, data) => api.patch(`/usuarios/${id}/password`, data);
+export const toggleActivo = (id) => api.patch(`/usuarios/${id}/toggle`);
 
 export default api;

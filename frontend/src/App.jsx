@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import MainLayout from './layouts/MainLayout';
+import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Equipos from './pages/Equipos';
 import Items from './pages/Items';
@@ -7,21 +9,38 @@ import Movimientos from './pages/Movimientos';
 import Reposiciones from './pages/Reposiciones';
 import Verificaciones from './pages/Verificaciones';
 import Servicios from './pages/Servicios';
+import Usuarios from './pages/Usuarios';
+
+function RutaProtegida({ children }) {
+  const { usuario, cargando } = useAuth();
+  if (cargando) return <div className="min-h-screen flex items-center justify-center text-gray-500">Cargando...</div>;
+  if (!usuario) return <Navigate to="/login" />;
+  return <MainLayout>{children}</MainLayout>;
+}
+
+function AppRoutes() {
+  const { usuario } = useAuth();
+  return (
+    <Routes>
+      <Route path="/login" element={usuario ? <Navigate to="/" /> : <Login />} />
+      <Route path="/" element={<RutaProtegida><Dashboard /></RutaProtegida>} />
+      <Route path="/equipos" element={<RutaProtegida><Equipos /></RutaProtegida>} />
+      <Route path="/items" element={<RutaProtegida><Items /></RutaProtegida>} />
+      <Route path="/movimientos" element={<RutaProtegida><Movimientos /></RutaProtegida>} />
+      <Route path="/reposiciones" element={<RutaProtegida><Reposiciones /></RutaProtegida>} />
+      <Route path="/verificaciones" element={<RutaProtegida><Verificaciones /></RutaProtegida>} />
+      <Route path="/servicios" element={<RutaProtegida><Servicios /></RutaProtegida>} />
+      <Route path="/usuarios" element={<RutaProtegida><Usuarios /></RutaProtegida>} />
+    </Routes>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
-      <MainLayout>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/equipos" element={<Equipos />} />
-          <Route path="/items" element={<Items />} />
-          <Route path="/movimientos" element={<Movimientos />} />
-          <Route path="/reposiciones" element={<Reposiciones />} />
-          <Route path="/verificaciones" element={<Verificaciones />} />
-          <Route path="/servicios" element={<Servicios />} />
-        </Routes>
-      </MainLayout>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   );
 }
