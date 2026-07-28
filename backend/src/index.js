@@ -7,6 +7,7 @@ const serviciosRoutes = require('./routes/serviciosRoutes');
 const equiposRoutes = require('./routes/equiposRoutes');
 const itemsRoutes = require('./routes/itemsRoutes');
 const movimientosRoutes = require('./routes/movimientosRoutes');
+const reposicionesRoutes = require('./routes/reposicionesRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -22,6 +23,7 @@ app.use('/api/servicios', serviciosRoutes);
 app.use('/api/equipos', equiposRoutes);
 app.use('/api/items', itemsRoutes);
 app.use('/api/movimientos', movimientosRoutes);
+app.use('/api/reposiciones', reposicionesRoutes);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
