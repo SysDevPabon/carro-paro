@@ -8,12 +8,12 @@ import {
 } from 'lucide-react';
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermera', 'farmacia', 'supervisor'] },
-  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermera', 'supervisor'] },
-  { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermera', 'farmacia', 'supervisor'] },
-  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermera', 'supervisor'] },
-  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, roles: ['admin', 'farmacia', 'supervisor'] },
-  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, roles: ['admin', 'enfermera', 'supervisor'] },
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermeria', 'supervisor'] },
+  { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
+  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermeria', 'supervisor'] },
+  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, roles: ['admin', 'regente', 'supervisor'] },
+  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, roles: ['admin', 'enfermeria', 'supervisor'] },
   { path: '/servicios', label: 'Servicios', icon: Building2, roles: ['admin'] },
   { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
 ];
@@ -40,7 +40,7 @@ export default function MainLayout({ children }) {
           {sidebarOpen ? (
             <div>
               <p className="text-sm font-semibold text-white">🚨 Equipos Emergencia</p>
-              <p className="text-xs text-gray-400">Clínica Cardiovascular Pabón</p>
+              <p className="text-xs text-gray-400">Clínica Pabón</p>
             </div>
           ) : (
             <p className="text-lg text-center">🚨</p>
