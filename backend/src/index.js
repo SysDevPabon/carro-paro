@@ -3,12 +3,14 @@ const cors = require('cors');
 require('dotenv').config();
 require('./config/db');
 
+const authRoutes = require('./routes/authRoutes');
 const serviciosRoutes = require('./routes/serviciosRoutes');
 const equiposRoutes = require('./routes/equiposRoutes');
 const itemsRoutes = require('./routes/itemsRoutes');
 const movimientosRoutes = require('./routes/movimientosRoutes');
 const reposicionesRoutes = require('./routes/reposicionesRoutes');
 const verificacionesRoutes = require('./routes/verificacionesRoutes');
+const usuariosRoutes = require('./routes/usuariosRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,12 +22,14 @@ app.get('/', (req, res) => {
   res.json({ mensaje: '🚑 API Carro de Paro funcionando' });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/servicios', serviciosRoutes);
 app.use('/api/equipos', equiposRoutes);
 app.use('/api/items', itemsRoutes);
 app.use('/api/movimientos', movimientosRoutes);
 app.use('/api/reposiciones', reposicionesRoutes);
 app.use('/api/verificaciones', verificacionesRoutes);
+app.use('/api/usuarios', usuariosRoutes);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
