@@ -1,6 +1,6 @@
 const pool = require('../config/db');
+const registrarAuditoria = require('../config/auditoria');
 
-// Obtener todos los equipos
 const getEquipos = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -15,7 +15,6 @@ const getEquipos = async (req, res) => {
   }
 };
 
-// Obtener equipo por ID
 const getEquipoById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -32,7 +31,6 @@ const getEquipoById = async (req, res) => {
   }
 };
 
-// Crear equipo
 const createEquipo = async (req, res) => {
   try {
     const { servicio_id, nombre, ubicacion, tipo, num_candado } = req.body;
@@ -40,13 +38,16 @@ const createEquipo = async (req, res) => {
       INSERT INTO equipos_emergencia (servicio_id, nombre, ubicacion, tipo, num_candado)
       VALUES ($1, $2, $3, $4, $5) RETURNING *
     `, [servicio_id, nombre, ubicacion, tipo, num_candado]);
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(req.usuario.id, 'CREAR', 'equipos', `Creó equipo: ${nombre}`, ip);
+
     res.status(201).json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Actualizar equipo
 const updateEquipo = async (req, res) => {
   try {
     const { id } = req.params;
@@ -57,24 +58,30 @@ const updateEquipo = async (req, res) => {
       WHERE id=$8 RETURNING *
     `, [servicio_id, nombre, ubicacion, tipo, num_candado, estado, activo, id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(req.usuario.id, 'EDITAR', 'equipos', `Editó equipo: ${nombre}`, ip);
+
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Eliminar equipo
 const deleteEquipo = async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query('DELETE FROM equipos_emergencia WHERE id = $1', [id]);
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(req.usuario.id, 'ELIMINAR', 'equipos', `Eliminó equipo ID: ${id}`, ip);
+
     res.json({ mensaje: 'Equipo eliminado correctamente' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Abrir o cerrar equipo
 const cambiarEstado = async (req, res) => {
   try {
     const { id } = req.params;
@@ -85,6 +92,10 @@ const cambiarEstado = async (req, res) => {
       WHERE id=$3 RETURNING *
     `, [estado, num_candado, id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(req.usuario.id, 'ESTADO', 'equipos', `Cambió estado a ${estado} equipo ID: ${id}`, ip);
+
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });

@@ -1,6 +1,6 @@
 const pool = require('../config/db');
+const registrarAuditoria = require('../config/auditoria');
 
-// Obtener todas las verificaciones
 const getVerificaciones = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -20,7 +20,6 @@ const getVerificaciones = async (req, res) => {
   }
 };
 
-// Obtener verificaciones por equipo
 const getVerificacionesByEquipo = async (req, res) => {
   try {
     const { equipo_id } = req.params;
@@ -40,7 +39,6 @@ const getVerificacionesByEquipo = async (req, res) => {
   }
 };
 
-// Obtener verificacion por ID
 const getVerificacionById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -62,25 +60,31 @@ const getVerificacionById = async (req, res) => {
   }
 };
 
-// Crear verificacion
 const createVerificacion = async (req, res) => {
   try {
     const {
       equipo_id, usuario_entrega, usuario_recepcion,
       tipo, estado_carro, num_candado, observaciones
     } = req.body;
+
     const result = await pool.query(`
       INSERT INTO verificaciones 
         (equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones)
       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
     `, [equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones]);
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(
+      req.usuario.id, 'CREAR', 'verificaciones',
+      `Registró verificación ${tipo} - estado: ${estado_carro} - candado: ${num_candado}`, ip
+    );
+
     res.status(201).json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
-// Verificaciones de hoy
 const getVerificacionesHoy = async (req, res) => {
   try {
     const result = await pool.query(`

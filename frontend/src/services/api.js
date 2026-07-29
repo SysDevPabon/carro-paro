@@ -71,4 +71,9 @@ export const updateUsuario = (id, data) => api.put(`/usuarios/${id}`, data);
 export const cambiarPassword = (id, data) => api.patch(`/usuarios/${id}/password`, data);
 export const toggleActivo = (id) => api.patch(`/usuarios/${id}/toggle`);
 
+// Auditoría
+export const getAuditoria = () => api.get('/auditoria');
+export const getAuditoriaByUsuario = (usuario_id) => api.get(`/auditoria/usuario/${usuario_id}`);
+export const getAuditoriaByModulo = (modulo) => api.get(`/auditoria/modulo/${modulo}`);
+
 export default api;

@@ -1,13 +1,13 @@
 const pool = require('../config/db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const registrarAuditoria = require('../config/auditoria');
 
 // Login con cédula
 const login = async (req, res) => {
   try {
     const { cedula, password } = req.body;
 
-    // Buscar usuario por cédula
     const result = await pool.query(
       'SELECT * FROM usuarios WHERE cedula = $1 AND activo = true',
       [cedula]
@@ -19,18 +19,20 @@ const login = async (req, res) => {
 
     const usuario = result.rows[0];
 
-    // Verificar contraseña
     const passwordValido = await bcrypt.compare(password, usuario.password);
     if (!passwordValido) {
       return res.status(401).json({ error: 'Credenciales incorrectas' });
     }
 
-    // Generar token
     const token = jwt.sign(
       { id: usuario.id, nombre: usuario.nombre, cedula: usuario.cedula, rol: usuario.rol },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
+
+    // Registrar auditoría
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(usuario.id, 'LOGIN', 'auth', `Inicio de sesión exitoso`, ip);
 
     res.json({
       token,

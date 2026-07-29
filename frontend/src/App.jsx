@@ -10,6 +10,7 @@ import Reposiciones from './pages/Reposiciones';
 import Verificaciones from './pages/Verificaciones';
 import Servicios from './pages/Servicios';
 import Usuarios from './pages/Usuarios';
+import Auditoria from './pages/Auditoria';
 
 function RutaProtegida({ children }) {
   const { usuario, cargando } = useAuth();
@@ -31,6 +32,7 @@ function AppRoutes() {
       <Route path="/verificaciones" element={<RutaProtegida><Verificaciones /></RutaProtegida>} />
       <Route path="/servicios" element={<RutaProtegida><Servicios /></RutaProtegida>} />
       <Route path="/usuarios" element={<RutaProtegida><Usuarios /></RutaProtegida>} />
+      <Route path="/auditoria" element={<RutaProtegida><Auditoria /></RutaProtegida>} />
     </Routes>
   );
 }

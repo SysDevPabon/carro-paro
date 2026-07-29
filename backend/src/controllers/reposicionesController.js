@@ -1,6 +1,6 @@
 const pool = require('../config/db');
+const registrarAuditoria = require('../config/auditoria');
 
-// Obtener todas las reposiciones
 const getReposiciones = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -22,7 +22,6 @@ const getReposiciones = async (req, res) => {
   }
 };
 
-// Obtener reposicion por ID
 const getReposicionById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -42,7 +41,6 @@ const getReposicionById = async (req, res) => {
   }
 };
 
-// Crear reposicion
 const createReposicion = async (req, res) => {
   const client = await pool.connect();
   try {
@@ -53,14 +51,14 @@ const createReposicion = async (req, res) => {
 
     await client.query('BEGIN');
 
-    // Registrar reposicion
     const reposicion = await client.query(`
       INSERT INTO reposiciones 
         (movimiento_id, item_id, usuario_id, cantidad, laboratorio, reg_sanitario, num_lote, fecha_vencimiento)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *
     `, [movimiento_id, item_id, usuario_id, cantidad, laboratorio, reg_sanitario, num_lote, fecha_vencimiento]);
 
-    // Actualizar inventario y datos del item
+    const item = await client.query('SELECT nombre FROM items_carro WHERE id = $1', [item_id]);
+
     await client.query(`
       UPDATE items_carro SET 
         cantidad = cantidad + $1,
@@ -72,6 +70,13 @@ const createReposicion = async (req, res) => {
     `, [cantidad, laboratorio, reg_sanitario, num_lote, fecha_vencimiento, item_id]);
 
     await client.query('COMMIT');
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(
+      req.usuario.id, 'CREAR', 'reposiciones',
+      `Repuso ${cantidad} unidades de ${item.rows[0].nombre}`, ip
+    );
+
     res.status(201).json(reposicion.rows[0]);
   } catch (error) {
     await client.query('ROLLBACK');
@@ -81,7 +86,6 @@ const createReposicion = async (req, res) => {
   }
 };
 
-// Reposiciones por movimiento
 const getReposicionesByMovimiento = async (req, res) => {
   try {
     const { movimiento_id } = req.params;

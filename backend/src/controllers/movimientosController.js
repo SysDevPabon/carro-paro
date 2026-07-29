@@ -1,6 +1,6 @@
 const pool = require('../config/db');
+const registrarAuditoria = require('../config/auditoria');
 
-// Obtener todos los movimientos
 const getMovimientos = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -20,7 +20,6 @@ const getMovimientos = async (req, res) => {
   }
 };
 
-// Obtener movimientos por equipo
 const getMovimientosByEquipo = async (req, res) => {
   try {
     const { equipo_id } = req.params;
@@ -40,33 +39,36 @@ const getMovimientosByEquipo = async (req, res) => {
   }
 };
 
-// Registrar movimiento
 const createMovimiento = async (req, res) => {
   const client = await pool.connect();
   try {
     const { equipo_id, item_id, usuario_id, cantidad_usada, descripcion } = req.body;
     await client.query('BEGIN');
 
-    // Verificar stock disponible
-    const item = await client.query('SELECT cantidad FROM items_carro WHERE id = $1', [item_id]);
+    const item = await client.query('SELECT cantidad, nombre FROM items_carro WHERE id = $1', [item_id]);
     if (item.rows.length === 0) return res.status(404).json({ error: 'Item no encontrado' });
     if (item.rows[0].cantidad < cantidad_usada) {
       return res.status(400).json({ error: 'Cantidad insuficiente en inventario' });
     }
 
-    // Registrar movimiento
     const movimiento = await client.query(`
       INSERT INTO movimientos (equipo_id, item_id, usuario_id, cantidad_usada, descripcion)
       VALUES ($1, $2, $3, $4, $5) RETURNING *
     `, [equipo_id, item_id, usuario_id, cantidad_usada, descripcion]);
 
-    // Descontar del inventario
     await client.query(
       'UPDATE items_carro SET cantidad = cantidad - $1 WHERE id = $2',
       [cantidad_usada, item_id]
     );
 
     await client.query('COMMIT');
+
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    await registrarAuditoria(
+      req.usuario.id, 'CREAR', 'movimientos',
+      `Registró uso de ${cantidad_usada} unidades de ${item.rows[0].nombre}: ${descripcion}`, ip
+    );
+
     res.status(201).json(movimiento.rows[0]);
   } catch (error) {
     await client.query('ROLLBACK');
@@ -76,7 +78,6 @@ const createMovimiento = async (req, res) => {
   }
 };
 
-// Obtener movimiento por ID
 const getMovimientoById = async (req, res) => {
   try {
     const { id } = req.params;

@@ -8,12 +8,13 @@ const {
   deleteEquipo,
   cambiarEstado
 } = require('../controllers/equiposController');
+const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-router.get('/', getEquipos);
-router.get('/:id', getEquipoById);
-router.post('/', createEquipo);
-router.put('/:id', updateEquipo);
-router.delete('/:id', deleteEquipo);
-router.patch('/:id/estado', cambiarEstado);
+router.get('/', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getEquipos);
+router.get('/:id', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getEquipoById);
+router.post('/', verificarToken, verificarRol('admin'), createEquipo);
+router.put('/:id', verificarToken, verificarRol('admin'), updateEquipo);
+router.delete('/:id', verificarToken, verificarRol('admin'), deleteEquipo);
+router.patch('/:id/estado', verificarToken, verificarRol('admin', 'enfermeria'), cambiarEstado);
 
 module.exports = router;
