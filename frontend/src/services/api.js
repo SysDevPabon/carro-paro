@@ -48,6 +48,7 @@ export const createItem = (data) => api.post('/items', data);
 export const updateItem = (id, data) => api.put(`/items/${id}`, data);
 export const deleteItem = (id) => api.delete(`/items/${id}`);
 export const getItemsPorVencer = () => api.get('/items/por-vencer');
+export const getItemsBajoStock = () => api.get('/items/bajo-stock');
 
 // Movimientos
 export const getMovimientos = () => api.get('/movimientos');
