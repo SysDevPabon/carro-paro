@@ -64,19 +64,28 @@ const createVerificacion = async (req, res) => {
   try {
     const {
       equipo_id, usuario_entrega, usuario_recepcion,
-      tipo, estado_carro, num_candado, observaciones
+      tipo, estado_carro, num_candado, observaciones,
+      items_pendientes, justificacion
     } = req.body;
+
+    if (items_pendientes && !justificacion) {
+      return res.status(400).json({
+        error: 'Debe ingresar una justificación cuando hay items pendientes de reposición'
+      });
+    }
 
     const result = await pool.query(`
       INSERT INTO verificaciones 
-        (equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
-    `, [equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, num_candado, observaciones]);
+        (equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro, 
+         num_candado, observaciones, items_pendientes, justificacion)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *
+    `, [equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro,
+        num_candado, observaciones, items_pendientes || false, justificacion]);
 
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(
       req.usuario.id, 'CREAR', 'verificaciones',
-      `Registró verificación ${tipo} - estado: ${estado_carro} - candado: ${num_candado}`, ip
+      `Registró verificación ${tipo} - estado: ${estado_carro} - pendientes: ${items_pendientes ? 'Sí' : 'No'}`, ip
     );
 
     res.status(201).json(result.rows[0]);
