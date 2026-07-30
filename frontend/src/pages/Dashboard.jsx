@@ -27,6 +27,27 @@ export default function Dashboard() {
     fetchData();
   }, []);
 
+  const hoy = new Date();
+  const en1Mes = new Date(); en1Mes.setMonth(en1Mes.getMonth() + 1);
+  const en2Meses = new Date(); en2Meses.setMonth(en2Meses.getMonth() + 2);
+  const en4Meses = new Date(); en4Meses.setMonth(en4Meses.getMonth() + 4);
+
+  const getAlertaColor = (fecha) => {
+    const f = new Date(fecha);
+    if (f <= hoy) return { bg: 'bg-red-100 border-red-300', text: 'text-red-700', label: 'Vencido', badge: 'bg-red-600 text-white' };
+    if (f <= en1Mes) return { bg: 'bg-red-50 border-red-200', text: 'text-red-600', label: 'Crítico', badge: 'bg-red-500 text-white' };
+    if (f <= en2Meses) return { bg: 'bg-orange-50 border-orange-200', text: 'text-orange-600', label: 'Urgente', badge: 'bg-orange-500 text-white' };
+    return { bg: 'bg-yellow-50 border-yellow-200', text: 'text-yellow-700', label: 'Próximo', badge: 'bg-yellow-500 text-white' };
+  };
+
+  const diasRestantes = (fecha) => {
+    const f = new Date(fecha);
+    const diff = Math.ceil((f - hoy) / (1000 * 60 * 60 * 24));
+    if (diff < 0) return `Vencido hace ${Math.abs(diff)} días`;
+    if (diff === 0) return 'Vence hoy';
+    return `${diff} días restantes`;
+  };
+
   if (loading) return <div className="text-center py-10 text-gray-500">Cargando...</div>;
 
   return (
@@ -40,7 +61,7 @@ export default function Dashboard() {
           <p className="text-3xl font-bold text-gray-800">{equipos.length}</p>
         </div>
         <div className="bg-white rounded-lg p-4 border border-gray-200">
-          <p className="text-sm text-gray-500">Por vencer (30 días)</p>
+          <p className="text-sm text-gray-500">Por vencer (4 meses)</p>
           <p className="text-3xl font-bold text-red-500">{porVencer.length}</p>
         </div>
         <div className="bg-white rounded-lg p-4 border border-gray-200">
@@ -54,6 +75,47 @@ export default function Dashboard() {
           </p>
         </div>
       </div>
+
+      {/* Alertas vencimiento */}
+      {porVencer.length > 0 && (
+        <div className="bg-white rounded-lg border border-gray-200">
+          <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center">
+            <h3 className="font-semibold text-gray-800">⚠️ Medicamentos e insumos por vencer</h3>
+            <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-medium">
+              {porVencer.length} items
+            </span>
+          </div>
+          <div className="divide-y divide-gray-100">
+            {porVencer.map(item => {
+              const alerta = getAlertaColor(item.fecha_vencimiento);
+              return (
+                <div key={item.id} className={`px-4 py-3 flex justify-between items-center border-l-4 ${alerta.bg}`}>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-medium text-gray-800">{item.nombre}</p>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${alerta.badge}`}>
+                        {alerta.label}
+                      </span>
+                      {item.alto_riesgo && (
+                        <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">Alto riesgo</span>
+                      )}
+                    </div>
+                    <p className="text-sm text-gray-500 mt-1">
+                      {item.equipo_nombre} · Lote: {item.num_lote} · Cantidad: {item.cantidad}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className={`text-sm font-semibold ${alerta.text}`}>
+                      {new Date(item.fecha_vencimiento).toLocaleDateString('es-CO')}
+                    </p>
+                    <p className={`text-xs ${alerta.text}`}>{diasRestantes(item.fecha_vencimiento)}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Equipos */}
       <div className="bg-white rounded-lg border border-gray-200">
@@ -76,22 +138,30 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Alertas vencimiento */}
-      {porVencer.length > 0 && (
-        <div className="bg-white rounded-lg border border-red-200">
-          <div className="px-4 py-3 border-b border-red-200 bg-red-50">
-            <h3 className="font-semibold text-red-700">⚠️ Alertas de vencimiento</h3>
+      {/* Verificaciones hoy */}
+      {verificacionesHoy.length > 0 && (
+        <div className="bg-white rounded-lg border border-gray-200">
+          <div className="px-4 py-3 border-b border-gray-200">
+            <h3 className="font-semibold text-gray-800">Verificaciones de hoy</h3>
           </div>
           <div className="divide-y divide-gray-100">
-            {porVencer.map(item => (
-              <div key={item.id} className="px-4 py-3 flex justify-between items-center">
+            {verificacionesHoy.map(v => (
+              <div key={v.id} className="px-4 py-3 flex justify-between items-center">
                 <div>
-                  <p className="font-medium text-gray-800">{item.nombre}</p>
-                  <p className="text-sm text-gray-500">{item.equipo_nombre}</p>
+                  <p className="font-medium text-gray-800">{v.equipo_nombre}</p>
+                  <p className="text-sm text-gray-500">
+                    {new Date(v.fecha_hora).toLocaleTimeString('es-CO')} · {v.tipo}
+                  </p>
                 </div>
-                <span className="text-xs text-red-600 font-medium">
-                  Vence: {new Date(item.fecha_vencimiento).toLocaleDateString('es-CO')}
-                </span>
+                <div className="flex items-center gap-2">
+                  {v.items_pendientes && (
+                    <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">⚠️ Pendientes</span>
+                  )}
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium
+                    ${v.estado_carro === 'cerrado' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                    {v.estado_carro}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
