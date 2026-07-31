@@ -95,4 +95,19 @@ const toggleActivo = async (req, res) => {
   }
 };
 
-module.exports = { getUsuarios, getUsuarioById, createUsuario, updateUsuario, cambiarPassword, toggleActivo };
+// Lista simple para selectores (nombre y rol, sin datos sensibles)
+const getUsuariosSelector = async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, nombre, rol FROM usuarios WHERE activo = true ORDER BY nombre ASC'
+    );
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = {
+  getUsuarios, getUsuarioById, createUsuario, updateUsuario,
+  cambiarPassword, toggleActivo, getUsuariosSelector
+};

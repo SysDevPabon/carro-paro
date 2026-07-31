@@ -6,10 +6,15 @@ const {
   createUsuario,
   updateUsuario,
   cambiarPassword,
-  toggleActivo
+  toggleActivo,
+  getUsuariosSelector
 } = require('../controllers/usuariosController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
+// Lista simple para selectores — cualquier usuario autenticado
+router.get('/selector', verificarToken, getUsuariosSelector);
+
+// Gestión completa — solo admin
 router.get('/', verificarToken, verificarRol('admin'), getUsuarios);
 router.get('/:id', verificarToken, verificarRol('admin'), getUsuarioById);
 router.post('/', verificarToken, verificarRol('admin'), createUsuario);

@@ -84,6 +84,7 @@ export const createVerificacion = (data) => api.post('/verificaciones', data);
 
 // Usuarios
 export const getUsuarios = () => api.get('/usuarios');
+export const getUsuariosSelector = () => api.get('/usuarios/selector');
 export const createUsuario = (data) => api.post('/usuarios', data);
 export const updateUsuario = (id, data) => api.put(`/usuarios/${id}`, data);
 export const cambiarPassword = (id, data) => api.patch(`/usuarios/${id}/password`, data);
