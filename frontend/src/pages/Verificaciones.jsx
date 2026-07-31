@@ -72,8 +72,18 @@ export default function Verificaciones() {
     if (!form.responsable_farmacia) return setError('Debe indicar el responsable de servicio farmacéutico');
     if (!form.responsable_servicio) return setError('Debe indicar el responsable del servicio');
     if (!form.jefe_servicio) return setError('Debe indicar el jefe del servicio que confirma el inventario');
-    if (form.items_pendientes && !form.justificacion) {
-      return setError('Debe justificar la novedad cuando hay items pendientes de reposición');
+    if (form.items_pendientes) {
+      const just = form.justificacion.trim();
+      const triviales = ['ninguna', 'ninguno', 'na', 'n/a', 'nada', 'no', 'sin novedad', 'ok', '-', '.'];
+      if (!just) {
+        return setError('Debe justificar la novedad cuando hay items pendientes de reposición');
+      }
+      if (triviales.includes(just.toLowerCase())) {
+        return setError('La justificación debe describir la novedad y las acciones tomadas, no puede ser un texto genérico');
+      }
+      if (just.length < 20) {
+        return setError(`La justificación debe tener al menos 20 caracteres (lleva ${just.length})`);
+      }
     }
 
     try {
@@ -222,6 +232,9 @@ export default function Verificaciones() {
                   placeholder="Describa la novedad y las acciones tomadas..."
                   onChange={(e) => setForm({ ...form, justificacion: e.target.value })}
                   className="w-full border border-red-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-red-500" />
+                <p className={`text-xs mt-1 ${form.justificacion.trim().length >= 20 ? 'text-green-600' : 'text-gray-500'}`}>
+                  {form.justificacion.trim().length} / 20 caracteres mínimos
+                </p>
               </div>
             )}
 

@@ -85,12 +85,20 @@ const createVerificacion = async (req, res) => {
       responsable_farmacia, responsable_servicio, jefe_servicio
     } = req.body;
 
-    if (items_pendientes && !justificacion) {
-      return res.status(400).json({
-        error: 'Debe ingresar una justificación cuando hay items pendientes de reposición'
-      });
+   if (items_pendientes) {
+      const just = (justificacion || '').trim();
+      const triviales = ['ninguna', 'ninguno', 'na', 'n/a', 'nada', 'no', 'sin novedad', 'ok', '-', '.'];
+      if (!just) {
+        return res.status(400).json({
+          error: 'Debe ingresar una justificación cuando hay items pendientes de reposición'
+        });
+      }
+      if (triviales.includes(just.toLowerCase()) || just.length < 20) {
+        return res.status(400).json({
+          error: 'La justificación debe describir la novedad y las acciones tomadas (mínimo 20 caracteres)'
+        });
+      }
     }
-
     const result = await pool.query(`
       INSERT INTO verificaciones
         (equipo_id, usuario_entrega, usuario_recepcion, tipo, estado_carro,
