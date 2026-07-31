@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, HeartPulse, ClipboardList, ArrowUpDown,
   RefreshCw, CheckSquare, Building2, Users, ChevronLeft,
-  ChevronRight, LogOut, Shield
+  ChevronRight, LogOut, Shield, FileBarChart
 } from 'lucide-react';
 
 const navItems = [
@@ -17,6 +17,7 @@ const navItems = [
   { path: '/servicios', label: 'Servicios', icon: Building2, roles: ['admin'] },
   { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
   { path: '/auditoria', label: 'Auditoría', icon: Shield, roles: ['admin'] },
+  { path: '/reportes', label: 'Reportes', icon: FileBarChart, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
 ];
 
 export default function MainLayout({ children }) {

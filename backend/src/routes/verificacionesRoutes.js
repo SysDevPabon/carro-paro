@@ -5,14 +5,18 @@ const {
   getVerificacionesByEquipo,
   getVerificacionById,
   createVerificacion,
-  getVerificacionesHoy
+  getVerificacionesHoy,
+  getUltimaVerificacion
 } = require('../controllers/verificacionesController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-router.get('/', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getVerificaciones);
-router.get('/hoy', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getVerificacionesHoy);
-router.get('/equipo/:equipo_id', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getVerificacionesByEquipo);
-router.get('/:id', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getVerificacionById);
+const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+
+router.get('/', verificarToken, verificarRol(...LECTURA), getVerificaciones);
+router.get('/hoy', verificarToken, verificarRol(...LECTURA), getVerificacionesHoy);
+router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getVerificacionesByEquipo);
+router.get('/ultima/:equipo_id', verificarToken, verificarRol(...LECTURA), getUltimaVerificacion);
+router.get('/:id', verificarToken, verificarRol(...LECTURA), getVerificacionById);
 router.post('/', verificarToken, verificarRol('admin', 'enfermeria'), createVerificacion);
 
 module.exports = router;

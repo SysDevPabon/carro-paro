@@ -56,6 +56,17 @@ export const createLote = (data) => api.post('/lotes', data);
 export const updateLote = (id, data) => api.put(`/lotes/${id}`, data);
 export const deleteLote = (id) => api.delete(`/lotes/${id}`);
 
+// Configuración del documento
+export const getConfigDocumento = () => api.get('/config');
+export const updateConfigDocumento = (id, data) => api.put(`/config/${id}`, data);
+
+// Reportes
+export const getReporteEquipo = (equipo_id) => api.get(`/reportes/equipo/${equipo_id}`);
+export const getReporteServicio = (servicio_id) => api.get(`/reportes/servicio/${servicio_id}`);
+
+// Última verificación de un equipo
+export const getUltimaVerificacion = (equipo_id) => api.get(`/verificaciones/ultima/${equipo_id}`);
+
 // Movimientos
 export const getMovimientos = () => api.get('/movimientos');
 export const getMovimientosByEquipo = (equipo_id) => api.get(`/movimientos/equipo/${equipo_id}`);
