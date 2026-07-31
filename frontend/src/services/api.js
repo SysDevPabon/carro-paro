@@ -50,6 +50,12 @@ export const deleteItem = (id) => api.delete(`/items/${id}`);
 export const getItemsPorVencer = () => api.get('/items/por-vencer');
 export const getItemsBajoStock = () => api.get('/items/bajo-stock');
 
+// Lotes
+export const getLotesByItem = (item_id) => api.get(`/lotes/item/${item_id}`);
+export const createLote = (data) => api.post('/lotes', data);
+export const updateLote = (id, data) => api.put(`/lotes/${id}`, data);
+export const deleteLote = (id) => api.delete(`/lotes/${id}`);
+
 // Movimientos
 export const getMovimientos = () => api.get('/movimientos');
 export const getMovimientosByEquipo = (equipo_id) => api.get(`/movimientos/equipo/${equipo_id}`);

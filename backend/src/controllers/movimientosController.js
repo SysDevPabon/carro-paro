@@ -1,19 +1,22 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
 
+const SELECT_MOV = `
+  SELECT m.*,
+    i.nombre AS item_nombre, i.codigo AS item_codigo, i.unidad_medida,
+    l.num_lote, l.fecha_vencimiento,
+    e.nombre AS equipo_nombre,
+    u.nombre AS usuario_nombre
+  FROM movimientos m
+  LEFT JOIN items_carro i ON m.item_id = i.id
+  LEFT JOIN items_lotes l ON m.lote_id = l.id
+  LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
+  LEFT JOIN usuarios u ON m.usuario_id = u.id
+`;
+
 const getMovimientos = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT m.*, 
-        i.nombre as item_nombre, i.codigo as item_codigo,
-        e.nombre as equipo_nombre,
-        u.nombre as usuario_nombre
-      FROM movimientos m
-      LEFT JOIN items_carro i ON m.item_id = i.id
-      LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
-      LEFT JOIN usuarios u ON m.usuario_id = u.id
-      ORDER BY m.fecha_hora DESC
-    `);
+    const result = await pool.query(`${SELECT_MOV} ORDER BY m.fecha_hora DESC`);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -23,42 +26,69 @@ const getMovimientos = async (req, res) => {
 const getMovimientosByEquipo = async (req, res) => {
   try {
     const { equipo_id } = req.params;
-    const result = await pool.query(`
-      SELECT m.*, 
-        i.nombre as item_nombre, i.codigo as item_codigo,
-        u.nombre as usuario_nombre
-      FROM movimientos m
-      LEFT JOIN items_carro i ON m.item_id = i.id
-      LEFT JOIN usuarios u ON m.usuario_id = u.id
-      WHERE m.equipo_id = $1
-      ORDER BY m.fecha_hora DESC
-    `, [equipo_id]);
+    const result = await pool.query(
+      `${SELECT_MOV} WHERE m.equipo_id = $1 ORDER BY m.fecha_hora DESC`, [equipo_id]
+    );
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 };
 
+const getMovimientoById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(`${SELECT_MOV} WHERE m.id = $1`, [id]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'Movimiento no encontrado' });
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Registrar uso — descuenta de un lote específico
 const createMovimiento = async (req, res) => {
   const client = await pool.connect();
   try {
-    const { equipo_id, item_id, usuario_id, cantidad_usada, descripcion } = req.body;
+    const { equipo_id, lote_id, usuario_id, cantidad_usada, descripcion } = req.body;
+
+    if (!lote_id) {
+      return res.status(400).json({ error: 'Debe seleccionar el lote del que se usó el producto' });
+    }
+
     await client.query('BEGIN');
 
-    const item = await client.query('SELECT cantidad, nombre FROM items_carro WHERE id = $1', [item_id]);
-    if (item.rows.length === 0) return res.status(404).json({ error: 'Item no encontrado' });
-    if (item.rows[0].cantidad < cantidad_usada) {
-      return res.status(400).json({ error: 'Cantidad insuficiente en inventario' });
+    // Bloquear el lote para evitar descuentos simultáneos
+    const lote = await client.query(`
+      SELECT l.id, l.item_id, l.num_lote, l.cantidad, i.nombre, i.unidad_medida
+      FROM items_lotes l
+      JOIN items_carro i ON i.id = l.item_id
+      WHERE l.id = $1
+      FOR UPDATE OF l
+    `, [lote_id]);
+
+    if (lote.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Lote no encontrado' });
+    }
+
+    const { item_id, num_lote, cantidad, nombre, unidad_medida } = lote.rows[0];
+
+    if (cantidad < cantidad_usada) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        error: `Cantidad insuficiente en el lote ${num_lote}. Disponible: ${cantidad}`
+      });
     }
 
     const movimiento = await client.query(`
-      INSERT INTO movimientos (equipo_id, item_id, usuario_id, cantidad_usada, descripcion)
-      VALUES ($1, $2, $3, $4, $5) RETURNING *
-    `, [equipo_id, item_id, usuario_id, cantidad_usada, descripcion]);
+      INSERT INTO movimientos (equipo_id, item_id, lote_id, usuario_id, cantidad_usada, descripcion)
+      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *
+    `, [equipo_id, item_id, lote_id, usuario_id, cantidad_usada, descripcion]);
 
     await client.query(
-      'UPDATE items_carro SET cantidad = cantidad - $1 WHERE id = $2',
-      [cantidad_usada, item_id]
+      'UPDATE items_lotes SET cantidad = cantidad - $1 WHERE id = $2',
+      [cantidad_usada, lote_id]
     );
 
     await client.query('COMMIT');
@@ -66,7 +96,7 @@ const createMovimiento = async (req, res) => {
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(
       req.usuario.id, 'CREAR', 'movimientos',
-      `Registró uso de ${cantidad_usada} unidades de ${item.rows[0].nombre}: ${descripcion}`, ip
+      `Usó ${cantidad_usada} ${unidad_medida} de ${nombre} (lote ${num_lote}): ${descripcion}`, ip
     );
 
     res.status(201).json(movimiento.rows[0]);
@@ -75,27 +105,6 @@ const createMovimiento = async (req, res) => {
     res.status(500).json({ error: error.message });
   } finally {
     client.release();
-  }
-};
-
-const getMovimientoById = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const result = await pool.query(`
-      SELECT m.*, 
-        i.nombre as item_nombre, i.codigo as item_codigo,
-        e.nombre as equipo_nombre,
-        u.nombre as usuario_nombre
-      FROM movimientos m
-      LEFT JOIN items_carro i ON m.item_id = i.id
-      LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
-      LEFT JOIN usuarios u ON m.usuario_id = u.id
-      WHERE m.id = $1
-    `, [id]);
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Movimiento no encontrado' });
-    res.json(result.rows[0]);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
   }
 };
 
