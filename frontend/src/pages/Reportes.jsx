@@ -19,7 +19,12 @@ const proximoAVencer = (fecha) => {
   return new Date(fecha) <= en4Meses;
 };
 
-const fmtFecha = (f) => f ? new Date(f).toLocaleDateString('es-CO') : '';
+const fmtFecha = (f) => {
+  if (!f) return '';
+  const soloFecha = f.split('T')[0];
+  const [a, m, d] = soloFecha.split('-').map(Number);
+  return new Date(a, m - 1, d).toLocaleDateString('es-CO');
+};
 
 const plural = (cantidad, unidad) => {
   if (cantidad === 1) return unidad.toUpperCase();
