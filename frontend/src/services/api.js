@@ -57,18 +57,24 @@ export const updateLote = (id, data) => api.put(`/lotes/${id}`, data);
 export const deleteLote = (id) => api.delete(`/lotes/${id}`);
 
 // Configuración del documento
-export const getConfigDocumento = () => api.get('/config');
+export const getConfigs = () => api.get('/config');
+export const getConfigByClave = (clave) => api.get(`/config/${clave}`);
 export const updateConfigDocumento = (id, data) => api.put(`/config/${id}`, data);
 
 // Reportes
 export const getReporteEquipo = (equipo_id) => api.get(`/reportes/equipo/${equipo_id}`);
 export const getReporteServicio = (servicio_id) => api.get(`/reportes/servicio/${servicio_id}`);
+export const getReporteUtilizados = (equipo_id, params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return api.get(`/reportes/utilizados/${equipo_id}${query ? `?${query}` : ''}`);
+};
 
 // Última verificación de un equipo
 export const getUltimaVerificacion = (equipo_id) => api.get(`/verificaciones/ultima/${equipo_id}`);
 
 // Movimientos
 export const getMovimientos = () => api.get('/movimientos');
+export const getMovimientosPendientes = () => api.get('/movimientos/pendientes');
 export const getMovimientosByEquipo = (equipo_id) => api.get(`/movimientos/equipo/${equipo_id}`);
 export const createMovimiento = (data) => api.post('/movimientos', data);
 

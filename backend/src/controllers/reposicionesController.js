@@ -3,13 +3,15 @@ const registrarAuditoria = require('../config/auditoria');
 
 const SELECT_REP = `
   SELECT r.*,
-    i.nombre AS item_nombre, i.codigo AS item_codigo, i.unidad_medida,
+    iu.nombre AS item_nombre, iu.codigo AS item_codigo, iu.unidad_medida,
+    ir.nombre AS item_repuesto_nombre, ir.presentacion AS item_repuesto_presentacion,
     l.num_lote AS lote_nuevo, l.fecha_vencimiento AS vencimiento_nuevo,
     e.nombre AS equipo_nombre,
     u.nombre AS usuario_nombre,
-    m.descripcion AS movimiento_descripcion, m.cantidad_usada
+    m.descripcion AS movimiento_descripcion, m.cantidad_usada, m.fecha_hora AS fecha_movimiento
   FROM reposiciones r
-  LEFT JOIN items_carro i ON r.item_id = i.id
+  LEFT JOIN items_carro iu ON r.item_id = iu.id
+  LEFT JOIN items_carro ir ON COALESCE(r.item_repuesto_id, r.item_id) = ir.id
   LEFT JOIN items_lotes l ON r.lote_id = l.id
   LEFT JOIN movimientos m ON r.movimiento_id = m.id
   LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
@@ -48,33 +50,40 @@ const getReposicionesByMovimiento = async (req, res) => {
   }
 };
 
-// Registrar reposición — crea lote nuevo o suma al existente si es el mismo lote
+// Registrar reposición — el lote entra al producto que realmente se repuso
 const createReposicion = async (req, res) => {
   const client = await pool.connect();
   try {
     const {
-      movimiento_id, item_id, usuario_id, cantidad,
-      laboratorio, reg_sanitario, num_lote, fecha_vencimiento
+      movimiento_id, item_id, item_repuesto_id, usuario_id, cantidad,
+      laboratorio, reg_sanitario, num_lote, fecha_vencimiento,
+      presentacion_repuesto, observaciones
     } = req.body;
 
     if (!num_lote) {
       return res.status(400).json({ error: 'El número de lote es obligatorio' });
     }
+    if (!item_id) {
+      return res.status(400).json({ error: 'Debe indicar el producto que se repone' });
+    }
+
+    // Si no se especifica equivalente, se repone el mismo producto
+    const destino_id = item_repuesto_id || item_id;
 
     await client.query('BEGIN');
 
-    const item = await client.query(
-      'SELECT nombre, unidad_medida FROM items_carro WHERE id = $1', [item_id]
+    const destino = await client.query(
+      'SELECT nombre, unidad_medida FROM items_carro WHERE id = $1', [destino_id]
     );
-    if (item.rows.length === 0) {
+    if (destino.rows.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Item no encontrado' });
+      return res.status(404).json({ error: 'Producto a reponer no encontrado' });
     }
 
-    // ¿Ya existe ese lote para este producto?
+    // ¿Ya existe ese lote para el producto destino?
     const existente = await client.query(
       'SELECT id FROM items_lotes WHERE item_id = $1 AND num_lote = $2',
-      [item_id, num_lote]
+      [destino_id, num_lote]
     );
 
     let lote_id;
@@ -88,34 +97,38 @@ const createReposicion = async (req, res) => {
       const nuevo = await client.query(`
         INSERT INTO items_lotes (item_id, num_lote, cantidad, fecha_vencimiento)
         VALUES ($1, $2, $3, $4) RETURNING id
-      `, [item_id, num_lote, cantidad, fecha_vencimiento || null]);
+      `, [destino_id, num_lote, cantidad, fecha_vencimiento || null]);
       lote_id = nuevo.rows[0].id;
     }
 
-    // Actualizar laboratorio y registro sanitario del producto si vienen
-    if (laboratorio || reg_sanitario) {
+    // Actualizar datos del producto destino si vienen
+    if (laboratorio || reg_sanitario || presentacion_repuesto) {
       await client.query(`
         UPDATE items_carro SET
           laboratorio = COALESCE($1, laboratorio),
-          reg_sanitario = COALESCE($2, reg_sanitario)
-        WHERE id = $3
-      `, [laboratorio || null, reg_sanitario || null, item_id]);
+          reg_sanitario = COALESCE($2, reg_sanitario),
+          presentacion = COALESCE($3, presentacion)
+        WHERE id = $4
+      `, [laboratorio || null, reg_sanitario || null, presentacion_repuesto || null, destino_id]);
     }
 
     const reposicion = await client.query(`
       INSERT INTO reposiciones
-        (movimiento_id, item_id, lote_id, usuario_id, cantidad,
-         laboratorio, reg_sanitario, num_lote, fecha_vencimiento)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *
-    `, [movimiento_id || null, item_id, lote_id, usuario_id, cantidad,
-        laboratorio, reg_sanitario, num_lote, fecha_vencimiento || null]);
+        (movimiento_id, item_id, item_repuesto_id, lote_id, usuario_id, cantidad,
+         laboratorio, reg_sanitario, num_lote, fecha_vencimiento,
+         presentacion_repuesto, observaciones)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *
+    `, [movimiento_id || null, item_id, destino_id, lote_id, usuario_id, cantidad,
+        laboratorio, reg_sanitario, num_lote, fecha_vencimiento || null,
+        presentacion_repuesto || null, observaciones || null]);
 
     await client.query('COMMIT');
 
+    const equivalente = destino_id !== item_id ? ' (producto equivalente)' : '';
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(
       req.usuario.id, 'CREAR', 'reposiciones',
-      `Repuso ${cantidad} ${item.rows[0].unidad_medida} de ${item.rows[0].nombre} (lote ${num_lote})`, ip
+      `Repuso ${cantidad} ${destino.rows[0].unidad_medida} de ${destino.rows[0].nombre} (lote ${num_lote})${equivalente}`, ip
     );
 
     res.status(201).json(reposicion.rows[0]);
@@ -127,4 +140,7 @@ const createReposicion = async (req, res) => {
   }
 };
 
-module.exports = { getReposiciones, getReposicionById, createReposicion, getReposicionesByMovimiento };
+module.exports = {
+  getReposiciones, getReposicionById,
+  createReposicion, getReposicionesByMovimiento
+};

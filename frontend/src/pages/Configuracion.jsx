@@ -1,45 +1,63 @@
 import React, { useState, useEffect } from 'react';
-import { getConfigDocumento, updateConfigDocumento } from '../services/api';
+import { getConfigs, updateConfigDocumento } from '../services/api';
 import { Save } from 'lucide-react';
 
 const fmtFecha = (f) => {
   if (!f) return '';
-  // Fechas sin hora (YYYY-MM-DD) se arman como locales para evitar el corrimiento por zona horaria
   const soloFecha = f.split('T')[0];
   const [a, m, d] = soloFecha.split('-').map(Number);
   return new Date(a, m - 1, d).toLocaleDateString('es-CO');
 };
 
+const formVacio = {
+  proceso: '', titulo: '', codigo: '', version: '',
+  fecha_formato: '', nombre_institucion: '', logo_url: ''
+};
+
+const desdeConfig = (c) => ({
+  proceso: c.proceso || '',
+  titulo: c.titulo || '',
+  codigo: c.codigo || '',
+  version: c.version || '',
+  fecha_formato: c.fecha_formato ? c.fecha_formato.split('T')[0] : '',
+  nombre_institucion: c.nombre_institucion || '',
+  logo_url: c.logo_url || ''
+});
+
 export default function Configuracion() {
-  const [config, setConfig] = useState(null);
-  const [form, setForm] = useState({
-    proceso: '', titulo: '', codigo: '', version: '',
-    fecha_formato: '', nombre_institucion: '', logo_url: ''
-  });
+  const [formatos, setFormatos] = useState([]);
+  const [seleccionado, setSeleccionado] = useState(null);
+  const [form, setForm] = useState(formVacio);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
 
-  useEffect(() => {
-    getConfigDocumento()
-      .then(res => {
-        if (res.data) {
-          setConfig(res.data);
-          setForm({
-            proceso: res.data.proceso || '',
-            titulo: res.data.titulo || '',
-            codigo: res.data.codigo || '',
-            version: res.data.version || '',
-            fecha_formato: res.data.fecha_formato ? res.data.fecha_formato.split('T')[0] : '',
-            nombre_institucion: res.data.nombre_institucion || '',
-            logo_url: res.data.logo_url || ''
-          });
-        }
-      })
-      .catch(() => setError('No se pudo cargar la configuración'))
-      .finally(() => setLoading(false));
-  }, []);
+  const cargar = async () => {
+    try {
+      const res = await getConfigs();
+      setFormatos(res.data);
+      if (res.data.length > 0) {
+        setSeleccionado(res.data[0]);
+        setForm(desdeConfig(res.data[0]));
+      }
+    } catch {
+      setError('No se pudieron cargar los formatos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { cargar(); }, []);
+
+  const cambiarFormato = (id) => {
+    const f = formatos.find(x => x.id === id);
+    if (!f) return;
+    setSeleccionado(f);
+    setForm(desdeConfig(f));
+    setError('');
+    setExito('');
+  };
 
   const guardar = async (e) => {
     e.preventDefault();
@@ -52,12 +70,13 @@ export default function Configuracion() {
 
     setGuardando(true);
     try {
-      const res = await updateConfigDocumento(config.id, form);
-      setConfig(res.data);
-      setExito('Configuración actualizada correctamente');
+      const res = await updateConfigDocumento(seleccionado.id, form);
+      setFormatos(prev => prev.map(f => f.id === res.data.id ? res.data : f));
+      setSeleccionado(res.data);
+      setExito('Formato actualizado correctamente');
       setTimeout(() => setExito(''), 4000);
     } catch (err) {
-      setError(err.response?.data?.error || 'No se pudo guardar la configuración');
+      setError(err.response?.data?.error || 'No se pudo guardar el formato');
     } finally {
       setGuardando(false);
     }
@@ -67,10 +86,10 @@ export default function Configuracion() {
 
   if (loading) return <div className="text-center py-10 text-gray-500">Cargando...</div>;
 
-  if (!config) {
+  if (formatos.length === 0) {
     return (
       <div className="bg-white rounded-lg border border-gray-200 p-6 text-center text-gray-500">
-        No hay una configuración de documento registrada en el sistema.
+        No hay formatos registrados en el sistema.
       </div>
     );
   }
@@ -78,9 +97,9 @@ export default function Configuracion() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-bold text-gray-800">Configuración del formato</h2>
+        <h2 className="text-xl font-bold text-gray-800">Configuración de formatos</h2>
         <p className="text-sm text-gray-500 mt-1">
-          Estos datos aparecen en el encabezado de todos los reportes impresos.
+          Estos datos aparecen en el encabezado de los reportes impresos.
         </p>
       </div>
 
@@ -95,6 +114,18 @@ export default function Configuracion() {
         </div>
       )}
 
+      {/* Selector de formato */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <label className="block text-sm text-gray-600 mb-1">Formato a configurar</label>
+        <select value={seleccionado?.id || ''}
+          onChange={(e) => cambiarFormato(e.target.value)}
+          className={inputClass}>
+          {formatos.map(f => (
+            <option key={f.id} value={f.id}>{f.codigo} · {f.titulo}</option>
+          ))}
+        </select>
+      </div>
+
       {/* Formulario */}
       <div className="bg-white rounded-lg border border-gray-200 p-4">
         <form onSubmit={guardar} className="grid grid-cols-2 gap-3">
@@ -107,28 +138,24 @@ export default function Configuracion() {
           <div className="col-span-2">
             <label className="block text-sm text-gray-600 mb-1">Proceso</label>
             <input type="text" value={form.proceso}
-              placeholder="Ej: GESTION DE ATENCION EN HOSPITALIZACION"
               onChange={(e) => setForm({ ...form, proceso: e.target.value })}
               className={inputClass} />
           </div>
           <div className="col-span-2">
             <label className="block text-sm text-gray-600 mb-1">Título del formato *</label>
             <input type="text" value={form.titulo} required
-              placeholder="Ej: CONTROL MENSUAL DE CARRO DE PARO"
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
               className={inputClass} />
           </div>
           <div>
             <label className="block text-sm text-gray-600 mb-1">Código *</label>
             <input type="text" value={form.codigo} required
-              placeholder="Ej: FR-GAH-10"
               onChange={(e) => setForm({ ...form, codigo: e.target.value })}
               className={inputClass} />
           </div>
           <div>
             <label className="block text-sm text-gray-600 mb-1">Versión *</label>
             <input type="text" value={form.version} required
-              placeholder="Ej: 01"
               onChange={(e) => setForm({ ...form, version: e.target.value })}
               className={inputClass} />
           </div>
@@ -172,9 +199,7 @@ export default function Configuracion() {
                     onError={(e) => { e.target.style.display = 'none'; }} />
                 )}
               </td>
-              <td className="border border-black p-1 text-center font-bold">
-                {form.proceso}
-              </td>
+              <td className="border border-black p-1 text-center font-bold">{form.proceso}</td>
               <td className="border border-black p-1 w-1/5">Código: {form.codigo}</td>
             </tr>
             <tr>
@@ -191,9 +216,11 @@ export default function Configuracion() {
             </tr>
           </tbody>
         </table>
-        <p className="text-xs text-gray-500 mt-2">
-          Última actualización: {new Date(config.updated_at).toLocaleString('es-CO')}
-        </p>
+        {seleccionado && (
+          <p className="text-xs text-gray-500 mt-2">
+            Última actualización: {new Date(seleccionado.updated_at).toLocaleString('es-CO')}
+          </p>
+        )}
       </div>
     </div>
   );

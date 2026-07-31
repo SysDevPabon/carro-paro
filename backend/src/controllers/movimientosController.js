@@ -3,10 +3,12 @@ const registrarAuditoria = require('../config/auditoria');
 
 const SELECT_MOV = `
   SELECT m.*,
-    i.nombre AS item_nombre, i.codigo AS item_codigo, i.unidad_medida,
+    i.nombre AS item_nombre, i.codigo AS item_codigo,
+    i.presentacion, i.unidad_medida, i.reg_sanitario,
     l.num_lote, l.fecha_vencimiento,
     e.nombre AS equipo_nombre,
-    u.nombre AS usuario_nombre
+    u.nombre AS usuario_nombre,
+    (SELECT COUNT(*)::int FROM reposiciones r WHERE r.movimiento_id = m.id) AS tiene_reposicion
   FROM movimientos m
   LEFT JOIN items_carro i ON m.item_id = i.id
   LEFT JOIN items_lotes l ON m.lote_id = l.id
@@ -46,11 +48,28 @@ const getMovimientoById = async (req, res) => {
   }
 };
 
+// Movimientos sin reposición registrada
+const getMovimientosPendientes = async (req, res) => {
+  try {
+    const result = await pool.query(`
+      ${SELECT_MOV}
+      WHERE NOT EXISTS (SELECT 1 FROM reposiciones r WHERE r.movimiento_id = m.id)
+      ORDER BY m.fecha_hora ASC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // Registrar uso — descuenta de un lote específico
 const createMovimiento = async (req, res) => {
   const client = await pool.connect();
   try {
-    const { equipo_id, lote_id, usuario_id, cantidad_usada, descripcion } = req.body;
+    const {
+      equipo_id, lote_id, usuario_id, cantidad_usada,
+      descripcion, nombre_paciente, observaciones
+    } = req.body;
 
     if (!lote_id) {
       return res.status(400).json({ error: 'Debe seleccionar el lote del que se usó el producto' });
@@ -58,7 +77,6 @@ const createMovimiento = async (req, res) => {
 
     await client.query('BEGIN');
 
-    // Bloquear el lote para evitar descuentos simultáneos
     const lote = await client.query(`
       SELECT l.id, l.item_id, l.num_lote, l.cantidad, i.nombre, i.unidad_medida
       FROM items_lotes l
@@ -82,9 +100,12 @@ const createMovimiento = async (req, res) => {
     }
 
     const movimiento = await client.query(`
-      INSERT INTO movimientos (equipo_id, item_id, lote_id, usuario_id, cantidad_usada, descripcion)
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *
-    `, [equipo_id, item_id, lote_id, usuario_id, cantidad_usada, descripcion]);
+      INSERT INTO movimientos
+        (equipo_id, item_id, lote_id, usuario_id, cantidad_usada,
+         descripcion, nombre_paciente, observaciones)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *
+    `, [equipo_id, item_id, lote_id, usuario_id, cantidad_usada,
+        descripcion, nombre_paciente || null, observaciones || null]);
 
     await client.query(
       'UPDATE items_lotes SET cantidad = cantidad - $1 WHERE id = $2',
@@ -93,10 +114,11 @@ const createMovimiento = async (req, res) => {
 
     await client.query('COMMIT');
 
+    // La auditoría no registra el nombre del paciente (dato sensible)
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(
       req.usuario.id, 'CREAR', 'movimientos',
-      `Usó ${cantidad_usada} ${unidad_medida} de ${nombre} (lote ${num_lote}): ${descripcion}`, ip
+      `Usó ${cantidad_usada} ${unidad_medida} de ${nombre} (lote ${num_lote})`, ip
     );
 
     res.status(201).json(movimiento.rows[0]);
@@ -108,4 +130,7 @@ const createMovimiento = async (req, res) => {
   }
 };
 
-module.exports = { getMovimientos, getMovimientosByEquipo, createMovimiento, getMovimientoById };
+module.exports = {
+  getMovimientos, getMovimientosByEquipo, createMovimiento,
+  getMovimientoById, getMovimientosPendientes
+};

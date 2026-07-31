@@ -1,9 +1,10 @@
 const pool = require('../config/db');
 
-// Trae config, equipo, items con lotes y última verificación
+// ---------- Reporte de inventario (FR-GAH-10) ----------
+
 const armarReporteEquipo = async (equipo_id) => {
   const config = await pool.query(
-    'SELECT * FROM config_documento WHERE activo = true ORDER BY updated_at DESC LIMIT 1'
+    `SELECT * FROM config_documento WHERE clave = 'control_mensual' AND activo = true LIMIT 1`
   );
 
   const equipo = await pool.query(`
@@ -16,8 +17,8 @@ const armarReporteEquipo = async (equipo_id) => {
   if (equipo.rows.length === 0) return null;
 
   const items = await pool.query(`
-    SELECT i.id, i.codigo, i.nombre, i.categoria, i.orden, i.unidad_medida,
-           i.laboratorio, i.reg_sanitario, i.stock_minimo, i.alto_riesgo,
+    SELECT i.id, i.codigo, i.nombre, i.presentacion, i.categoria, i.orden,
+           i.unidad_medida, i.laboratorio, i.reg_sanitario, i.stock_minimo, i.alto_riesgo,
            COALESCE(SUM(l.cantidad), 0)::int AS cantidad_total
     FROM items_carro i
     LEFT JOIN items_lotes l ON l.item_id = i.id
@@ -61,7 +62,6 @@ const armarReporteEquipo = async (equipo_id) => {
   };
 };
 
-// Reporte de un equipo
 const getReporteEquipo = async (req, res) => {
   try {
     const { equipo_id } = req.params;
@@ -73,7 +73,6 @@ const getReporteEquipo = async (req, res) => {
   }
 };
 
-// Reporte consolidado de todos los equipos de un servicio
 const getReporteServicio = async (req, res) => {
   try {
     const { servicio_id } = req.params;
@@ -93,7 +92,7 @@ const getReporteServicio = async (req, res) => {
     }
 
     const config = await pool.query(
-      'SELECT * FROM config_documento WHERE activo = true ORDER BY updated_at DESC LIMIT 1'
+      `SELECT * FROM config_documento WHERE clave = 'control_mensual' AND activo = true LIMIT 1`
     );
 
     res.json({
@@ -106,4 +105,84 @@ const getReporteServicio = async (req, res) => {
   }
 };
 
-module.exports = { getReporteEquipo, getReporteServicio };
+// ---------- Bitácora de uso y reposición (FR-GDH-39) ----------
+
+const getReporteUtilizados = async (req, res) => {
+  try {
+    const { equipo_id } = req.params;
+    const { desde, hasta } = req.query;
+
+    const config = await pool.query(
+      `SELECT * FROM config_documento WHERE clave = 'medicamentos_utilizados' AND activo = true LIMIT 1`
+    );
+
+    const equipo = await pool.query(`
+      SELECT e.*, s.nombre AS servicio_nombre
+      FROM equipos_emergencia e
+      LEFT JOIN servicios s ON e.servicio_id = s.id
+      WHERE e.id = $1
+    `, [equipo_id]);
+
+    if (equipo.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    // Filtro de fechas opcional
+    const filtros = ['m.equipo_id = $1'];
+    const params = [equipo_id];
+
+    if (desde) {
+      params.push(desde);
+      filtros.push(`m.fecha_hora >= $${params.length}`);
+    }
+    if (hasta) {
+      params.push(hasta);
+      filtros.push(`m.fecha_hora < ($${params.length}::date + INTERVAL '1 day')`);
+    }
+
+    // Una fila por movimiento, con su reposición si existe
+    const filas = await pool.query(`
+      SELECT
+        m.id AS movimiento_id,
+        m.fecha_hora,
+        m.nombre_paciente,
+        m.cantidad_usada,
+        m.descripcion,
+        m.observaciones AS observaciones_uso,
+        iu.nombre        AS usado_nombre,
+        iu.presentacion  AS usado_presentacion,
+        iu.reg_sanitario AS usado_invima,
+        lu.num_lote      AS usado_lote,
+        u.nombre         AS enfermera_responsable,
+        r.id             AS reposicion_id,
+        r.cantidad       AS cantidad_repuesta,
+        r.observaciones  AS observaciones_reposicion,
+        r.presentacion_repuesto,
+        r.reg_sanitario  AS repuesto_invima,
+        r.num_lote       AS repuesto_lote,
+        ir.nombre        AS repuesto_nombre,
+        ir.presentacion  AS repuesto_presentacion_item
+      FROM movimientos m
+      LEFT JOIN items_carro  iu ON iu.id = m.item_id
+      LEFT JOIN items_lotes  lu ON lu.id = m.lote_id
+      LEFT JOIN usuarios     u  ON u.id  = m.usuario_id
+      LEFT JOIN LATERAL (
+        SELECT * FROM reposiciones r2
+        WHERE r2.movimiento_id = m.id
+        ORDER BY r2.fecha_hora ASC LIMIT 1
+      ) r ON true
+      LEFT JOIN items_carro ir ON ir.id = COALESCE(r.item_repuesto_id, r.item_id)
+      WHERE ${filtros.join(' AND ')}
+      ORDER BY m.fecha_hora ASC
+    `, params);
+
+    res.json({
+      config: config.rows[0] || null,
+      equipo: equipo.rows[0],
+      periodo: { desde: desde || null, hasta: hasta || null },
+      filas: filas.rows
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = { getReporteEquipo, getReporteServicio, getReporteUtilizados };
