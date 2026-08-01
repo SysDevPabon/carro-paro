@@ -7,11 +7,14 @@ const {
   updateServicio,
   deleteServicio
 } = require('../controllers/serviciosController');
+const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-router.get('/', getServicios);
-router.get('/:id', getServicioById);
-router.post('/', createServicio);
-router.put('/:id', updateServicio);
-router.delete('/:id', deleteServicio);
+const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+
+router.get('/', verificarToken, verificarRol(...LECTURA), getServicios);
+router.get('/:id', verificarToken, verificarRol(...LECTURA), getServicioById);
+router.post('/', verificarToken, verificarRol('admin'), createServicio);
+router.put('/:id', verificarToken, verificarRol('admin'), updateServicio);
+router.delete('/:id', verificarToken, verificarRol('admin'), deleteServicio);
 
 module.exports = router;

@@ -10,8 +10,8 @@ const {
 } = require('../controllers/equiposController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-router.get('/', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getEquipos);
-router.get('/:id', verificarToken, verificarRol('admin', 'enfermeria', 'supervisor'), getEquipoById);
+router.get('/', verificarToken, verificarRol('admin', 'enfermeria', 'regente', 'supervisor'), getEquipos);
+router.get('/:id', verificarToken, verificarRol('admin', 'enfermeria', 'regente', 'supervisor'), getEquipoById);
 router.post('/', verificarToken, verificarRol('admin'), createEquipo);
 router.put('/:id', verificarToken, verificarRol('admin'), updateEquipo);
 router.delete('/:id', verificarToken, verificarRol('admin'), deleteEquipo);

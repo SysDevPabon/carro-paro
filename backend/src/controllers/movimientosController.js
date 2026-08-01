@@ -52,12 +52,26 @@ const getMovimientoById = async (req, res) => {
 const getMovimientosPendientes = async (req, res) => {
   try {
     const result = await pool.query(`
-      ${SELECT_MOV}
-      WHERE NOT EXISTS (SELECT 1 FROM reposiciones r WHERE r.movimiento_id = m.id)
+      SELECT m.id, m.equipo_id, m.item_id, m.lote_id, m.usuario_id,
+             m.cantidad_usada, m.descripcion, m.fecha_hora,
+             i.nombre AS item_nombre, i.presentacion, i.unidad_medida,
+             i.reg_sanitario,
+             l.num_lote,
+             e.nombre AS equipo_nombre,
+             u.nombre AS usuario_nombre
+      FROM movimientos m
+      LEFT JOIN items_carro i ON i.id = m.item_id
+      LEFT JOIN items_lotes l ON l.id = m.lote_id
+      LEFT JOIN equipos_emergencia e ON e.id = m.equipo_id
+      LEFT JOIN usuarios u ON u.id = m.usuario_id
+      WHERE NOT EXISTS (
+        SELECT 1 FROM reposiciones r WHERE r.movimiento_id = m.id
+      )
       ORDER BY m.fecha_hora ASC
     `);
     res.json(result.rows);
   } catch (error) {
+    console.error('Error en getMovimientosPendientes:', error.message);
     res.status(500).json({ error: error.message });
   }
 };
