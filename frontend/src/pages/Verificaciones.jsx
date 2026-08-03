@@ -98,8 +98,9 @@ export default function Verificaciones() {
 
   const inputClass = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500";
 
-  const SelectorUsuario = ({ label, campo, filtroRol }) => {
-    const lista = filtroRol ? usuarios.filter(u => filtroRol.includes(u.rol)) : usuarios;
+const SelectorUsuario = ({ label, campo, filtroRol }) => {
+    const base = usuarios.filter(u => u.rol !== 'admin');
+    const lista = filtroRol ? base.filter(u => filtroRol.includes(u.rol)) : base;
     return (
       <div>
         <label className="block text-sm text-gray-600 mb-1">{label} *</label>
@@ -195,13 +196,15 @@ export default function Verificaciones() {
                 <SelectorUsuario
                   label="Responsable servicio farmacéutico"
                   campo="responsable_farmacia"
-                  filtroRol={['regente', 'admin']} />
+                  filtroRol={['regente']} />
                 <SelectorUsuario
                   label="Responsable del servicio"
-                  campo="responsable_servicio" />
+                  campo="responsable_servicio"
+                  filtroRol={['enfermeria']} />
                 <SelectorUsuario
                   label="Jefe del servicio (confirma)"
-                  campo="jefe_servicio" />
+                  campo="jefe_servicio"
+                  filtroRol={['enfermeria']} />
               </div>
             </div>
 
