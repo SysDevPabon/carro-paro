@@ -64,6 +64,16 @@ export const updateConfigDocumento = (id, data) => api.put(`/config/${id}`, data
 // Reportes
 export const getReporteEquipo = (equipo_id) => api.get(`/reportes/equipo/${equipo_id}`);
 export const getReporteServicio = (servicio_id) => api.get(`/reportes/servicio/${servicio_id}`);
+
+// Carga masiva
+export const validarCargaMasiva = (equipo_id, formData) =>
+  api.post(`/carga-masiva/validar/${equipo_id}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+export const confirmarCargaMasiva = (equipo_id, filas) =>
+  api.post(`/carga-masiva/confirmar/${equipo_id}`, { filas });
+export const reabrirCargaMasiva = (equipo_id) =>
+  api.patch(`/carga-masiva/reabrir/${equipo_id}`);
 export const getReporteUtilizados = (equipo_id, params = {}) => {
   const query = new URLSearchParams(params).toString();
   return api.get(`/reportes/utilizados/${equipo_id}${query ? `?${query}` : ''}`);

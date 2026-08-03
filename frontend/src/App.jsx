@@ -12,6 +12,7 @@ import Servicios from './pages/Servicios';
 import Usuarios from './pages/Usuarios';
 import Auditoria from './pages/Auditoria';
 import Reportes from './pages/Reportes';
+import CargaMasiva from './pages/CargaMasiva';
 import Configuracion from './pages/Configuracion';
 
 function RutaProtegida({ children }) {
@@ -36,6 +37,7 @@ function AppRoutes() {
       <Route path="/usuarios" element={<RutaProtegida><Usuarios /></RutaProtegida>} />
       <Route path="/auditoria" element={<RutaProtegida><Auditoria /></RutaProtegida>} />
       <Route path="/reportes" element={<RutaProtegida><Reportes /></RutaProtegida>} />
+      <Route path="/carga-masiva" element={<RutaProtegida><CargaMasiva /></RutaProtegida>} />
       <Route path="/configuracion" element={<RutaProtegida><Configuracion /></RutaProtegida>} />
     </Routes>
   );
