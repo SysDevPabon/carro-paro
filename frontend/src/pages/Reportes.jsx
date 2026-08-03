@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { getEquipos, getServicios, getReporteEquipo, getReporteServicio } from '../services/api';
+import {
+  getEquipos, getServicios, getReporteEquipo,
+  getReporteServicio, getReporteUtilizados
+} from '../services/api';
 import { Printer, FileText } from 'lucide-react';
 
 const CATEGORIAS = [
@@ -32,7 +35,7 @@ const plural = (cantidad, unidad) => {
   return (irregulares[unidad] || `${unidad}s`).toUpperCase();
 };
 
-// ---------- Documento de un equipo ----------
+// ---------- Documento de un equipo (FR-GAH-10) ----------
 function DocumentoEquipo({ config, equipo, items, verificacion }) {
   const porCategoria = CATEGORIAS
     .map(cat => ({ ...cat, items: items.filter(i => i.categoria === cat.valor) }))
@@ -49,11 +52,11 @@ function DocumentoEquipo({ config, equipo, items, verificacion }) {
             <td rowSpan={4} className="border border-black p-2 text-center align-middle w-1/5">
               {config?.logo_url && (
                 <img src={config.logo_url} alt="Logo"
-                  className="logo-doc mx-auto mb-1"
-                  style={{ maxHeight: '90px', maxWidth: '100%', objectFit: 'contain' }}
+                  className="logo-doc mx-auto"
+                  style={{ maxHeight: '70px', maxWidth: '100%', objectFit: 'contain' }}
                   onError={(e) => { e.target.style.display = 'none'; }} />
               )}
-              </td>
+            </td>
             <td className="border border-black p-1 text-center font-bold">
               {config?.proceso || ''}
             </td>
@@ -225,6 +228,133 @@ function DocumentoEquipo({ config, equipo, items, verificacion }) {
   );
 }
 
+// ---------- Bitácora de uso y reposición (FR-GDH-39) ----------
+function DocumentoUtilizados({ config, equipo, periodo, filas }) {
+  const fmtFechaHora = (f) => new Date(f).toLocaleDateString('es-CO');
+
+  return (
+    <div className="doc bg-white border border-gray-300 p-6 mb-6">
+      {/* Encabezado */}
+      <table className="w-full border-collapse border border-black mb-3 text-xs">
+        <tbody>
+          <tr>
+            <td rowSpan={4} className="border border-black p-2 text-center align-middle w-1/6">
+              {config?.logo_url && (
+                <img src={config.logo_url} alt="Logo"
+                  className="logo-doc mx-auto"
+                  style={{ maxHeight: '60px', maxWidth: '100%', objectFit: 'contain' }}
+                  onError={(e) => { e.target.style.display = 'none'; }} />
+              )}
+            </td>
+            <td className="border border-black p-1 text-center font-bold">
+              {config?.proceso || ''}
+            </td>
+            <td className="border border-black p-1 w-1/6">Código: {config?.codigo || ''}</td>
+          </tr>
+          <tr>
+            <td rowSpan={3} className="border border-black p-2 text-center align-middle font-bold">
+              {config?.titulo || ''}
+            </td>
+            <td className="border border-black p-1">Versión: {config?.version || ''}</td>
+          </tr>
+          <tr>
+            <td className="border border-black p-1">Fecha: {fmtFecha(config?.fecha_formato)}</td>
+          </tr>
+          <tr>
+            <td className="border border-black p-1">Página: 1 de 1</td>
+          </tr>
+        </tbody>
+      </table>
+
+      {/* Datos del equipo y período */}
+      <table className="w-full border-collapse border border-black mb-3 text-xs">
+        <tbody>
+          <tr>
+            <td className="border border-black p-1 font-bold w-28">SERVICIO:</td>
+            <td className="border border-black p-1">{equipo.servicio_nombre}</td>
+            <td className="border border-black p-1 font-bold w-28">EQUIPO:</td>
+            <td className="border border-black p-1">{equipo.nombre}</td>
+            <td className="border border-black p-1 font-bold w-24">PERÍODO:</td>
+            <td className="border border-black p-1">
+              {periodo.desde || periodo.hasta
+                ? `${fmtFecha(periodo.desde) || '...'} a ${fmtFecha(periodo.hasta) || '...'}`
+                : 'Todos los registros'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      {/* Bitácora */}
+      <table className="w-full border-collapse border border-black" style={{ fontSize: '9px' }}>
+        <thead>
+          <tr className="bg-gray-200">
+            <th className="border border-black p-1">FECHA</th>
+            <th className="border border-black p-1">NOMBRE DEL PACIENTE</th>
+            <th className="border border-black p-1">MEDICAMENTO O DISPOSITIVO UTILIZADO</th>
+            <th className="border border-black p-1">PRESENTACION</th>
+            <th className="border border-black p-1">INVIMA</th>
+            <th className="border border-black p-1">LOTE</th>
+            <th className="border border-black p-1">MEDICAMENTO O DISPOSITIVO REPUESTO</th>
+            <th className="border border-black p-1">PRESENTACION</th>
+            <th className="border border-black p-1">INVIMA</th>
+            <th className="border border-black p-1">LOTE</th>
+            <th className="border border-black p-1">OBSERVACIONES</th>
+            <th className="border border-black p-1">ENFERMERA RESPONSABLE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filas.length === 0 ? (
+            <tr>
+              <td colSpan={12} className="border border-black p-3 text-center text-gray-500">
+                No hay movimientos registrados en el período
+              </td>
+            </tr>
+          ) : (
+            filas.map(f => {
+              const sinReponer = !f.reposicion_id;
+              return (
+                <tr key={f.movimiento_id}>
+                  <td className="border border-black p-1 text-center whitespace-nowrap">
+                    {fmtFechaHora(f.fecha_hora)}
+                  </td>
+                  <td className="border border-black p-1">{f.nombre_paciente || ''}</td>
+                  <td className="border border-black p-1">{f.usado_nombre}</td>
+                  <td className="border border-black p-1">{f.usado_presentacion || ''}</td>
+                  <td className="border border-black p-1">{f.usado_invima || ''}</td>
+                  <td className="border border-black p-1">{f.usado_lote || ''}</td>
+                  <td className="border border-black p-1">
+                    {sinReponer
+                      ? <span className="font-bold">PENDIENTE</span>
+                      : f.repuesto_nombre}
+                  </td>
+                  <td className="border border-black p-1">
+                    {f.presentacion_repuesto || f.repuesto_presentacion_item || ''}
+                  </td>
+                  <td className="border border-black p-1">{f.repuesto_invima || ''}</td>
+                  <td className="border border-black p-1">{f.repuesto_lote || ''}</td>
+                  <td className="border border-black p-1">
+                    {[f.observaciones_uso, f.observaciones_reposicion].filter(Boolean).join(' / ')}
+                  </td>
+                  <td className="border border-black p-1">{f.enfermera_responsable || ''}</td>
+                </tr>
+              );
+            })
+          )}
+
+          {/* Filas en blanco para diligenciar a mano */}
+          {Array.from({ length: Math.max(0, 12 - filas.length) }).map((_, i) => (
+            <tr key={`vacia-${i}`}>
+              {Array.from({ length: 12 }).map((__, j) => (
+                <td key={j} className="border border-black p-1">&nbsp;</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // ---------- Página ----------
 export default function Reportes() {
   const [modo, setModo] = useState('equipo');
@@ -234,6 +364,8 @@ export default function Reportes() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
 
   useEffect(() => {
     getEquipos().then(res => setEquipos(res.data)).catch(() => {});
@@ -246,9 +378,17 @@ export default function Reportes() {
     setLoading(true);
     setData(null);
     try {
-      const res = modo === 'equipo'
-        ? await getReporteEquipo(seleccion)
-        : await getReporteServicio(seleccion);
+      let res;
+      if (modo === 'equipo') {
+        res = await getReporteEquipo(seleccion);
+      } else if (modo === 'servicio') {
+        res = await getReporteServicio(seleccion);
+      } else {
+        const params = {};
+        if (desde) params.desde = desde;
+        if (hasta) params.hasta = hasta;
+        res = await getReporteUtilizados(seleccion, params);
+      }
       setData(res.data);
     } catch (err) {
       setError(err.response?.data?.error || 'No se pudo generar el reporte');
@@ -274,9 +414,9 @@ export default function Reportes() {
           tr { page-break-inside: avoid; }
           thead { display: table-header-group; }
           .vence-pronto td { background: #000 !important; color: #fff !important;
-                             .logo-doc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { size: letter portrait; margin: 12mm; }
-          
+                             -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .logo-doc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { size: letter landscape; margin: 10mm; }
         }
       `}</style>
 
@@ -297,52 +437,75 @@ export default function Reportes() {
       )}
 
       {/* Controles */}
-      <div className="no-print bg-white rounded-lg border border-gray-200 p-4 grid grid-cols-3 gap-3 items-end">
-        <div>
-          <label className="block text-sm text-gray-600 mb-1">Tipo de reporte</label>
-          <select value={modo}
-            onChange={(e) => { setModo(e.target.value); setSeleccion(''); setData(null); }}
-            className={inputClass}>
-            <option value="equipo">Por equipo</option>
-            <option value="servicio">Consolidado por servicio</option>
-          </select>
+      <div className="no-print bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+        <div className="grid grid-cols-3 gap-3 items-end">
+          <div>
+            <label className="block text-sm text-gray-600 mb-1">Tipo de reporte</label>
+            <select value={modo}
+              onChange={(e) => { setModo(e.target.value); setSeleccion(''); setData(null); }}
+              className={inputClass}>
+              <option value="equipo">Inventario por equipo (FR-GAH-10)</option>
+              <option value="servicio">Inventario consolidado por servicio</option>
+              <option value="utilizados">Medicamentos utilizados (FR-GDH-39)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm text-gray-600 mb-1">
+              {modo === 'servicio' ? 'Servicio' : 'Equipo'}
+            </label>
+            <select value={seleccion}
+              onChange={(e) => { setSeleccion(e.target.value); setData(null); }}
+              className={inputClass}>
+              <option value="">-- Seleccionar --</option>
+              {modo === 'servicio'
+                ? servicios.map(s => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))
+                : equipos.map(e => (
+                    <option key={e.id} value={e.id}>{e.nombre} · {e.servicio_nombre}</option>
+                  ))}
+            </select>
+          </div>
+          <div>
+            <button onClick={generar} disabled={loading}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
+              <FileText size={16} /> {loading ? 'Generando...' : 'Generar reporte'}
+            </button>
+          </div>
         </div>
-        <div>
-          <label className="block text-sm text-gray-600 mb-1">
-            {modo === 'equipo' ? 'Equipo' : 'Servicio'}
-          </label>
-          <select value={seleccion}
-            onChange={(e) => { setSeleccion(e.target.value); setData(null); }}
-            className={inputClass}>
-            <option value="">-- Seleccionar --</option>
-            {modo === 'equipo'
-              ? equipos.map(e => (
-                  <option key={e.id} value={e.id}>{e.nombre} · {e.servicio_nombre}</option>
-                ))
-              : servicios.map(s => (
-                  <option key={s.id} value={s.id}>{s.nombre}</option>
-                ))}
-          </select>
-        </div>
-        <div>
-          <button onClick={generar} disabled={loading}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2">
-            <FileText size={16} /> {loading ? 'Generando...' : 'Generar reporte'}
-          </button>
-        </div>
+
+        {/* Filtro de fechas solo para la bitácora */}
+        {modo === 'utilizados' && (
+          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-100">
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">Desde</label>
+              <input type="date" value={desde}
+                onChange={(e) => setDesde(e.target.value)}
+                className={inputClass} />
+            </div>
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">Hasta</label>
+              <input type="date" value={hasta}
+                onChange={(e) => setHasta(e.target.value)}
+                className={inputClass} />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Documento */}
       {data && (
         <div id="zona-impresion">
-          {modo === 'equipo' ? (
+          {modo === 'equipo' && (
             <DocumentoEquipo
               config={data.config}
               equipo={data.equipo}
               items={data.items}
               verificacion={data.verificacion}
             />
-          ) : (
+          )}
+
+          {modo === 'servicio' && (
             data.equipos.length === 0 ? (
               <div className="bg-white border border-gray-200 rounded-lg p-6 text-center text-gray-400">
                 Este servicio no tiene equipos activos
@@ -358,6 +521,15 @@ export default function Reportes() {
                 />
               ))
             )
+          )}
+
+          {modo === 'utilizados' && (
+            <DocumentoUtilizados
+              config={data.config}
+              equipo={data.equipo}
+              periodo={data.periodo}
+              filas={data.filas}
+            />
           )}
         </div>
       )}
