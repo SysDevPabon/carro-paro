@@ -130,9 +130,9 @@ const fetchData = async () => {
                 onChange={(e) => seleccionarMovimiento(e.target.value)}
                 className={inputClass}>
                 <option value="">-- Reposición sin movimiento previo --</option>
-                {pendientes.map(m => (
+               {pendientes.map(m => (
                   <option key={m.id} value={m.id}>
-                    {new Date(m.fecha_hora).toLocaleDateString('es-CO')} · {m.item_nombre} ({m.cantidad_usada}) · {m.equipo_nombre}
+                    MOV-{String(m.folio).padStart(4, '0')} · {new Date(m.fecha_hora).toLocaleDateString('es-CO')} · {m.item_nombre} ({m.cantidad_usada}) · {m.equipo_nombre}
                   </option>
                 ))}
               </select>
@@ -262,6 +262,7 @@ const fetchData = async () => {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
+                <th className="px-4 py-3 text-left text-gray-600">Movimiento</th>
                 <th className="px-4 py-3 text-left text-gray-600">Fecha y hora</th>
                 <th className="px-4 py-3 text-left text-gray-600">Producto repuesto</th>
                 <th className="px-4 py-3 text-left text-gray-600">Cantidad</th>
@@ -276,6 +277,9 @@ const fetchData = async () => {
                 const esEquivalente = r.item_repuesto_id && r.item_repuesto_id !== r.item_id;
                 return (
                   <tr key={r.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 font-mono text-gray-500 text-xs">
+                      {r.movimiento_folio ? `MOV-${String(r.movimiento_folio).padStart(4, '0')}` : '—'}
+                    </td>
                     <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                       {new Date(r.fecha_hora).toLocaleString('es-CO')}
                     </td>

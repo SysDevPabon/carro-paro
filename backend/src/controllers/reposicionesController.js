@@ -3,11 +3,12 @@ const registrarAuditoria = require('../config/auditoria');
 
 const SELECT_REP = `
   SELECT r.*,
-    iu.nombre AS item_nombre, iu.codigo AS item_codigo, iu.unidad_medida,
+   iu.nombre AS item_nombre, iu.codigo AS item_codigo, iu.unidad_medida,
     ir.nombre AS item_repuesto_nombre, ir.presentacion AS item_repuesto_presentacion,
     l.num_lote AS lote_nuevo, l.fecha_vencimiento AS vencimiento_nuevo,
     e.nombre AS equipo_nombre,
     u.nombre AS usuario_nombre,
+    m.folio AS movimiento_folio,
     m.descripcion AS movimiento_descripcion, m.cantidad_usada, m.fecha_hora AS fecha_movimiento
   FROM reposiciones r
   LEFT JOIN items_carro iu ON r.item_id = iu.id

@@ -194,6 +194,7 @@ export default function Movimientos() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
+                <th className="px-4 py-3 text-left text-gray-600">N°</th>
                 <th className="px-4 py-3 text-left text-gray-600">Fecha y hora</th>
                 <th className="px-4 py-3 text-left text-gray-600">Equipo</th>
                 <th className="px-4 py-3 text-left text-gray-600">Producto</th>
@@ -207,6 +208,9 @@ export default function Movimientos() {
             <tbody className="divide-y divide-gray-100">
               {movimientos.map(m => (
                 <tr key={m.id} className="hover:bg-gray-50">
+                   <td className="px-4 py-3 font-mono text-gray-500 text-xs">
+                    MOV-{String(m.folio).padStart(4, '0')}
+                  </td>
                   <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                     {new Date(m.fecha_hora).toLocaleString('es-CO')}
                   </td>

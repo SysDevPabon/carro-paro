@@ -52,7 +52,7 @@ const getMovimientoById = async (req, res) => {
 const getMovimientosPendientes = async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT m.id, m.equipo_id, m.item_id, m.lote_id, m.usuario_id,
+         SELECT m.id, m.folio, m.equipo_id, m.item_id, m.lote_id, m.usuario_id,
              m.cantidad_usada, m.descripcion, m.fecha_hora,
              i.nombre AS item_nombre, i.presentacion, i.unidad_medida,
              i.reg_sanitario,
