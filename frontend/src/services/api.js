@@ -79,6 +79,26 @@ export const getReporteUtilizados = (equipo_id, params = {}) => {
   return api.get(`/reportes/utilizados/${equipo_id}${query ? `?${query}` : ''}`);
 };
 
+export const getReporteGestion = (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return api.get(`/reportes/gestion${query ? `?${query}` : ''}`);
+};
+
+export const descargarReporteGestionExcel = async (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  const res = await api.get(`/reportes/gestion/excel${query ? `?${query}` : ''}`, {
+    responseType: 'blob'
+  });
+  const url = window.URL.createObjectURL(new Blob([res.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', 'reporte_gestion.xlsx');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
+
 // Última verificación de un equipo
 export const getUltimaVerificacion = (equipo_id) => api.get(`/verificaciones/ultima/${equipo_id}`);
 

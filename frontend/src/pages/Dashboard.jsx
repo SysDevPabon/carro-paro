@@ -61,7 +61,7 @@ export default function Dashboard() {
           <p className="text-3xl font-bold text-gray-800">{equipos.length}</p>
         </div>
         <div className="bg-white rounded-lg p-4 border border-gray-200">
-          <p className="text-sm text-gray-500">Por vencer (4 meses)</p>
+          <p className="text-sm text-gray-500">Medicamentos por vencer (4 meses)</p>
           <p className="text-3xl font-bold text-red-500">{porVencer.length}</p>
         </div>
         <div className="bg-white rounded-lg p-4 border border-gray-200">

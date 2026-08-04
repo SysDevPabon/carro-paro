@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const XLSX = require('xlsx');
 
 // ---------- Reporte de inventario (FR-GAH-10) ----------
 
@@ -125,7 +126,6 @@ const getReporteUtilizados = async (req, res) => {
 
     if (equipo.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
 
-    // Filtro de fechas opcional
     const filtros = ['m.equipo_id = $1'];
     const params = [equipo_id];
 
@@ -138,7 +138,6 @@ const getReporteUtilizados = async (req, res) => {
       filtros.push(`m.fecha_hora < ($${params.length}::date + INTERVAL '1 day')`);
     }
 
-    // Una fila por movimiento, con su reposición si existe
     const filas = await pool.query(`
       SELECT
         m.id AS movimiento_id,
@@ -185,4 +184,155 @@ const getReporteUtilizados = async (req, res) => {
   }
 };
 
-module.exports = { getReporteEquipo, getReporteServicio, getReporteUtilizados };
+// ---------- Reporte de gestión — toda la clínica, por período ----------
+
+const construirFiltrosFecha = (desde, hasta) => {
+  const filtros = [];
+  const params = [];
+  if (desde) {
+    params.push(desde);
+    filtros.push(`m.fecha_hora >= $${params.length}`);
+  }
+  if (hasta) {
+    params.push(hasta);
+    filtros.push(`m.fecha_hora < ($${params.length}::date + INTERVAL '1 day')`);
+  }
+  return { where: filtros.length ? `WHERE ${filtros.join(' AND ')}` : '', params };
+};
+
+const consultarResumen = async (desde, hasta) => {
+  const { where, params } = construirFiltrosFecha(desde, hasta);
+  const result = await pool.query(`
+    SELECT iu.id, iu.nombre, iu.unidad_medida, iu.categoria,
+      COUNT(m.id)::int AS num_movimientos,
+      COALESCE(SUM(m.cantidad_usada), 0)::int AS total_usado,
+      COUNT(m.id) FILTER (
+        WHERE NOT EXISTS (SELECT 1 FROM reposiciones r WHERE r.movimiento_id = m.id)
+      )::int AS pendientes,
+      COALESCE((
+        SELECT SUM(r.cantidad) FROM reposiciones r WHERE r.movimiento_id = ANY(ARRAY_AGG(m.id))
+      ), 0)::int AS total_repuesto
+    FROM movimientos m
+    JOIN items_carro iu ON iu.id = m.item_id
+    ${where}
+    GROUP BY iu.id, iu.nombre, iu.unidad_medida, iu.categoria
+    ORDER BY total_usado DESC
+  `, params);
+  return result.rows;
+};
+
+const consultarDetalle = async (desde, hasta) => {
+  const { where, params } = construirFiltrosFecha(desde, hasta);
+  const result = await pool.query(`
+    SELECT
+      m.folio,
+      m.fecha_hora,
+      s.nombre AS servicio_nombre,
+      e.nombre AS equipo_nombre,
+      iu.nombre AS producto_usado,
+      iu.unidad_medida,
+      lu.num_lote AS lote_usado,
+      m.cantidad_usada,
+      m.descripcion,
+      u.nombre AS usuario_nombre,
+      r.id AS reposicion_id,
+      ir.nombre AS producto_repuesto,
+      r.cantidad AS cantidad_repuesta,
+      r.num_lote AS lote_repuesto,
+      r.fecha_hora AS fecha_reposicion
+    FROM movimientos m
+    LEFT JOIN items_carro iu ON iu.id = m.item_id
+    LEFT JOIN items_lotes lu ON lu.id = m.lote_id
+    LEFT JOIN equipos_emergencia e ON e.id = m.equipo_id
+    LEFT JOIN servicios s ON s.id = e.servicio_id
+    LEFT JOIN usuarios u ON u.id = m.usuario_id
+    LEFT JOIN LATERAL (
+      SELECT * FROM reposiciones r2
+      WHERE r2.movimiento_id = m.id
+      ORDER BY r2.fecha_hora ASC LIMIT 1
+    ) r ON true
+    LEFT JOIN items_carro ir ON ir.id = COALESCE(r.item_repuesto_id, r.item_id)
+    ${where}
+    ORDER BY m.fecha_hora ASC
+  `, params);
+  return result.rows;
+};
+
+// Vista en pantalla — JSON con resumen y detalle
+const getReporteGestion = async (req, res) => {
+  try {
+    const { desde, hasta } = req.query;
+    const [resumen, detalle] = await Promise.all([
+      consultarResumen(desde, hasta),
+      consultarDetalle(desde, hasta)
+    ]);
+
+    const totalMovimientos = detalle.length;
+    const totalPendientes = detalle.filter(f => !f.reposicion_id).length;
+
+    res.json({
+      periodo: { desde: desde || null, hasta: hasta || null },
+      resumen,
+      detalle,
+      totales: { movimientos: totalMovimientos, pendientes: totalPendientes }
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+// Descarga directa en Excel — mismo contenido, dos hojas
+const getReporteGestionExcel = async (req, res) => {
+  try {
+    const { desde, hasta } = req.query;
+    const [resumen, detalle] = await Promise.all([
+      consultarResumen(desde, hasta),
+      consultarDetalle(desde, hasta)
+    ]);
+
+    const filasResumen = resumen.map(r => ({
+      'Producto': r.nombre,
+      'Categoría': r.categoria,
+      'Movimientos': r.num_movimientos,
+      'Total usado': r.total_usado,
+      'Unidad': r.unidad_medida,
+      'Total repuesto': r.total_repuesto,
+      'Pendientes de reposición': r.pendientes
+    }));
+
+    const filasDetalle = detalle.map(f => ({
+      'Folio': f.folio ? `MOV-${String(f.folio).padStart(4, '0')}` : '',
+      'Fecha': f.fecha_hora ? new Date(f.fecha_hora).toLocaleString('es-CO') : '',
+      'Servicio': f.servicio_nombre || '',
+      'Equipo': f.equipo_nombre || '',
+      'Producto usado': f.producto_usado || '',
+      'Lote usado': f.lote_usado || '',
+      'Cantidad usada': f.cantidad_usada,
+      'Motivo': f.descripcion || '',
+      'Responsable': f.usuario_nombre || '',
+      'Estado': f.reposicion_id ? 'Repuesto' : 'Pendiente',
+      'Producto repuesto': f.producto_repuesto || '',
+      'Cantidad repuesta': f.cantidad_repuesta || '',
+      'Lote repuesto': f.lote_repuesto || ''
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const wsResumen = XLSX.utils.json_to_sheet(filasResumen);
+    const wsDetalle = XLSX.utils.json_to_sheet(filasDetalle);
+    XLSX.utils.book_append_sheet(wb, wsResumen, 'Resumen');
+    XLSX.utils.book_append_sheet(wb, wsDetalle, 'Detalle');
+
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    res.setHeader('Content-Disposition', 'attachment; filename="reporte_gestion.xlsx"');
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.send(buffer);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = {
+  getReporteEquipo, getReporteServicio, getReporteUtilizados,
+  getReporteGestion, getReporteGestionExcel
+};
