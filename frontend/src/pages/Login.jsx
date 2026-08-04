@@ -18,7 +18,7 @@ export default function Login() {
       const res = await api.post('/auth/login', form);
       login(res.data.token, res.data.usuario);
       navigate('/');
-    } catch (error) {
+    } catch (err) {
       setError('Cédula o contraseña incorrectos');
     } finally {
       setLoading(false);
@@ -48,7 +48,7 @@ export default function Login() {
               value={form.cedula}
               onChange={(e) => setForm({ ...form, cedula: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
-              placeholder="Ej: 123456789"
+              placeholder="Ej: 1085252582"
               required
             />
           </div>

@@ -16,8 +16,7 @@ import CargaMasiva from './pages/CargaMasiva';
 import Configuracion from './pages/Configuracion';
 
 function RutaProtegida({ children }) {
-  const { usuario, cargando } = useAuth();
-  if (cargando) return <div className="min-h-screen flex items-center justify-center text-gray-500">Cargando...</div>;
+  const { usuario } = useAuth();
   if (!usuario) return <Navigate to="/login" />;
   return <MainLayout>{children}</MainLayout>;
 }

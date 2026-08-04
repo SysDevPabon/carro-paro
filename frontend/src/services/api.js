@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:3000/api',
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -20,9 +20,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 || error.response?.status === 403) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('usuario');
+    const esIntentoDeLogin = error.config?.url?.includes('/auth/login');
+    if (!esIntentoDeLogin && (error.response?.status === 401 || error.response?.status === 403)) {
+      authToken = null;
       window.location.href = '/login';
     }
     return Promise.reject(error);
