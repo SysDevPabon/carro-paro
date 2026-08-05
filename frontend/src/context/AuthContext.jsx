@@ -1,38 +1,56 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { setAuthToken } from '../services/api';
 
 const AuthContext = createContext();
+const MINUTOS_INACTIVIDAD = 10;
+const MS_INACTIVIDAD = MINUTOS_INACTIVIDAD * 60 * 1000;
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [token, setToken] = useState(null);
-  const [cargando, setCargando] = useState(true);
+  const timeoutRef = useRef(null);
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    const tokenGuardado = localStorage.getItem('token');
-    const usuarioGuardado = localStorage.getItem('usuario');
-    if (tokenGuardado && usuarioGuardado) {
-      setToken(tokenGuardado);
-      setUsuario(JSON.parse(usuarioGuardado));
-    }
-    setCargando(false);
-  }, []);
-
-  const login = (token, usuario) => {
-    localStorage.setItem('token', token);
-    localStorage.setItem('usuario', JSON.stringify(usuario));
-    setToken(token);
-    setUsuario(usuario);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('usuario');
+  const logout = useCallback(() => {
+    setAuthToken(null);
     setToken(null);
     setUsuario(null);
+  }, []);
+
+  const login = (nuevoToken, nuevoUsuario) => {
+    setAuthToken(nuevoToken);
+    setToken(nuevoToken);
+    setUsuario(nuevoUsuario);
   };
 
+  const reiniciarTemporizador = useCallback(() => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      logout();
+      navigate('/login');
+    }, MS_INACTIVIDAD);
+  }, [logout, navigate]);
+
+  // Cierra sesión tras 10 minutos sin actividad del usuario
+  useEffect(() => {
+    if (!usuario) {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      return;
+    }
+
+    const eventos = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
+    reiniciarTemporizador();
+    eventos.forEach(ev => window.addEventListener(ev, reiniciarTemporizador));
+
+    return () => {
+      eventos.forEach(ev => window.removeEventListener(ev, reiniciarTemporizador));
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, [usuario, reiniciarTemporizador]);
+
   return (
-    <AuthContext.Provider value={{ usuario, token, login, logout, cargando }}>
+    <AuthContext.Provider value={{ usuario, token, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -7,16 +7,19 @@ const api = axios.create({
   },
 });
 
+// Token guardado solo en memoria — se pierde intencionalmente al recargar la página
+let authToken = null;
+export const setAuthToken = (nuevoToken) => { authToken = nuevoToken; };
+
 // Interceptor — agrega el token automáticamente a cada petición
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (authToken) {
+    config.headers.Authorization = `Bearer ${authToken}`;
   }
   return config;
 });
 
-// Interceptor — si el token expira redirige al login
+// Interceptor — si el token expira o es inválido, redirige al login (excepto en el propio intento de login)
 api.interceptors.response.use(
   (response) => response,
   (error) => {
