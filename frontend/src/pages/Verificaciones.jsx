@@ -1,14 +1,27 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   getEquipos, getVerificaciones, createVerificacion, getUsuariosSelector
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
+const TIPO_LABEL = {
+  jornada_manana: 'Jornada mañana',
+  jornada_tarde: 'Jornada tarde',
+  mensual: 'Mensual',
+  diaria: 'Diaria (histórico)',
+};
+const TIPO_COLOR = {
+  jornada_manana: 'bg-amber-100 text-amber-700',
+  jornada_tarde: 'bg-orange-100 text-orange-700',
+  mensual: 'bg-purple-100 text-purple-700',
+  diaria: 'bg-gray-100 text-gray-600',
+};
+
 const formVacio = (usuarioId) => ({
   equipo_id: '',
   usuario_entrega: usuarioId || '',
   usuario_recepcion: '',
-  tipo: 'diaria',
+  tipo: 'jornada_manana',
   estado_carro: 'cerrado',
   num_candado: '',
   observaciones: '',
@@ -18,6 +31,72 @@ const formVacio = (usuarioId) => ({
   responsable_servicio: '',
   jefe_servicio: ''
 });
+
+// Campo único que muestra el usuario elegido y, al escribir, filtra la lista — sin casilla aparte
+function SelectorUsuarioBuscable({ label, usuarios, value, onChange, filtroRol }) {
+  const base = usuarios.filter(u => u.rol !== 'admin');
+  const lista = filtroRol ? base.filter(u => filtroRol.includes(u.rol)) : base;
+  const seleccionado = lista.find(u => u.id === value);
+
+  const [busqueda, setBusqueda] = useState('');
+  const [abierto, setAbierto] = useState(false);
+  const contenedorRef = useRef(null);
+
+  useEffect(() => {
+    const cerrarSiFuera = (e) => {
+      if (contenedorRef.current && !contenedorRef.current.contains(e.target)) {
+        setAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', cerrarSiFuera);
+    return () => document.removeEventListener('mousedown', cerrarSiFuera);
+  }, []);
+
+  const filtrados = lista.filter(u =>
+    u.nombre.toLowerCase().includes(busqueda.toLowerCase())
+  );
+
+  const elegir = (u) => {
+    onChange(u.id);
+    setBusqueda('');
+    setAbierto(false);
+  };
+
+  const inputClass = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500";
+
+  return (
+    <div ref={contenedorRef} className="relative">
+      <label className="block text-sm text-gray-600 mb-1">{label} *</label>
+      <input
+        type="text"
+        value={abierto ? busqueda : (seleccionado ? `${seleccionado.nombre} (${seleccionado.rol})` : '')}
+        onChange={(e) => { setBusqueda(e.target.value); setAbierto(true); }}
+        onFocus={() => { setBusqueda(''); setAbierto(true); }}
+        placeholder="Escriba para buscar..."
+        autoComplete="off"
+        className={inputClass}
+      />
+      {abierto && (
+        <div className="absolute z-10 mt-1 w-full bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          {filtrados.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-gray-400">Sin resultados</p>
+          ) : (
+            filtrados.map(u => (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => elegir(u)}
+                className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 border-b border-gray-50 last:border-0"
+              >
+                {u.nombre} <span className="text-gray-400">({u.rol})</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Verificaciones() {
   const { usuario } = useAuth();
@@ -49,7 +128,6 @@ export default function Verificaciones() {
 
   useEffect(() => { fetchData(); }, []);
 
-  // Al elegir equipo, precarga su número de candado actual
   const seleccionarEquipo = (equipo_id) => {
     const eq = equipos.find(e => e.id === equipo_id);
     setForm(f => ({
@@ -98,24 +176,6 @@ export default function Verificaciones() {
 
   const inputClass = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500";
 
-const SelectorUsuario = ({ label, campo, filtroRol }) => {
-    const base = usuarios.filter(u => u.rol !== 'admin');
-    const lista = filtroRol ? base.filter(u => filtroRol.includes(u.rol)) : base;
-    return (
-      <div>
-        <label className="block text-sm text-gray-600 mb-1">{label} *</label>
-        <select value={form[campo]}
-          onChange={(e) => setForm({ ...form, [campo]: e.target.value })}
-          className={inputClass}>
-          <option value="">-- Seleccionar --</option>
-          {lista.map(u => (
-            <option key={u.id} value={u.id}>{u.nombre} ({u.rol})</option>
-          ))}
-        </select>
-      </div>
-    );
-  };
-
   if (loading) return <div className="text-center py-10 text-gray-500">Cargando...</div>;
 
   return (
@@ -160,7 +220,8 @@ const SelectorUsuario = ({ label, campo, filtroRol }) => {
               <select value={form.tipo}
                 onChange={(e) => setForm({ ...form, tipo: e.target.value })}
                 className={inputClass}>
-                <option value="diaria">Diaria</option>
+                <option value="jornada_manana">Jornada mañana</option>
+                <option value="jornada_tarde">Jornada tarde</option>
                 <option value="mensual">Mensual</option>
               </select>
             </div>
@@ -184,8 +245,18 @@ const SelectorUsuario = ({ label, campo, filtroRol }) => {
             <div className="col-span-2 border-t border-gray-200 pt-3 mt-1">
               <p className="text-sm font-medium text-gray-700 mb-2">Entrega y recepción de turno</p>
               <div className="grid grid-cols-2 gap-3">
-                <SelectorUsuario label="Entrega" campo="usuario_entrega" />
-                <SelectorUsuario label="Recibe" campo="usuario_recepcion" />
+                <SelectorUsuarioBuscable
+                  label="Entrega"
+                  usuarios={usuarios}
+                  value={form.usuario_entrega}
+                  onChange={(id) => setForm(f => ({ ...f, usuario_entrega: id }))}
+                />
+                <SelectorUsuarioBuscable
+                  label="Recibe"
+                  usuarios={usuarios}
+                  value={form.usuario_recepcion}
+                  onChange={(id) => setForm(f => ({ ...f, usuario_recepcion: id }))}
+                />
               </div>
             </div>
 
@@ -193,18 +264,27 @@ const SelectorUsuario = ({ label, campo, filtroRol }) => {
             <div className="col-span-2 border-t border-gray-200 pt-3 mt-1">
               <p className="text-sm font-medium text-gray-700 mb-2">Firmas del formato</p>
               <div className="grid grid-cols-3 gap-3">
-                <SelectorUsuario
+                <SelectorUsuarioBuscable
                   label="Responsable servicio farmacéutico"
-                  campo="responsable_farmacia"
-                  filtroRol={['regente']} />
-                <SelectorUsuario
+                  usuarios={usuarios}
+                  value={form.responsable_farmacia}
+                  onChange={(id) => setForm(f => ({ ...f, responsable_farmacia: id }))}
+                  filtroRol={['regente']}
+                />
+                <SelectorUsuarioBuscable
                   label="Responsable del servicio"
-                  campo="responsable_servicio"
-                  filtroRol={['enfermeria']} />
-                <SelectorUsuario
+                  usuarios={usuarios}
+                  value={form.responsable_servicio}
+                  onChange={(id) => setForm(f => ({ ...f, responsable_servicio: id }))}
+                  filtroRol={['enfermeria']}
+                />
+                <SelectorUsuarioBuscable
                   label="Jefe del servicio (confirma)"
-                  campo="jefe_servicio"
-                  filtroRol={['enfermeria']} />
+                  usuarios={usuarios}
+                  value={form.jefe_servicio}
+                  onChange={(id) => setForm(f => ({ ...f, jefe_servicio: id }))}
+                  filtroRol={['enfermeria']}
+                />
               </div>
             </div>
 
@@ -319,9 +399,8 @@ const SelectorUsuario = ({ label, campo, filtroRol }) => {
                   </td>
                   <td className="px-4 py-3 text-gray-800">{v.equipo_nombre}</td>
                   <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-1 rounded-full font-medium
-                      ${v.tipo === 'diaria' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}>
-                      {v.tipo}
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${TIPO_COLOR[v.tipo] || 'bg-gray-100 text-gray-600'}`}>
+                      {TIPO_LABEL[v.tipo] || v.tipo}
                     </span>
                   </td>
                   <td className="px-4 py-3">
