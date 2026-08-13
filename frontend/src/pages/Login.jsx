@@ -48,7 +48,7 @@ export default function Login() {
               value={form.cedula}
               onChange={(e) => setForm({ ...form, cedula: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
-              placeholder="Ej: 1085252582"
+              placeholder="Ej: 1234567890"
               required
             />
           </div>

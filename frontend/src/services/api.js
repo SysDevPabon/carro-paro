@@ -38,6 +38,16 @@ export const createServicio = (data) => api.post('/servicios', data);
 export const updateServicio = (id, data) => api.put(`/servicios/${id}`, data);
 export const deleteServicio = (id) => api.delete(`/servicios/${id}`);
 
+// Sedes
+export const getSedes = () => api.get('/sedes');
+export const createSede = (data) => api.post('/sedes', data);
+export const updateSede = (id, data) => api.put(`/sedes/${id}`, data);
+
+// Ubicaciones
+export const getUbicaciones = () => api.get('/ubicaciones');
+export const createUbicacion = (data) => api.post('/ubicaciones', data);
+export const updateUbicacion = (id, data) => api.put(`/ubicaciones/${id}`, data);
+
 // Equipos
 export const getEquipos = () => api.get('/equipos');
 export const getEquipoById = (id) => api.get(`/equipos/${id}`);

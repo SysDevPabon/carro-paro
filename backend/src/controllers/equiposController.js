@@ -1,14 +1,19 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
 
+const SELECT_EQUIPO = `
+  SELECT e.*, s.nombre AS servicio_nombre, sd.nombre AS sede_nombre, u.nombre AS ubicacion_nombre,
+    ab.nombre AS abierto_por_nombre
+  FROM equipos_emergencia e
+  LEFT JOIN servicios s ON e.servicio_id = s.id
+  LEFT JOIN sedes sd ON s.sede_id = sd.id
+  LEFT JOIN ubicaciones u ON e.ubicacion_id = u.id
+  LEFT JOIN usuarios ab ON e.abierto_por = ab.id
+`;
+
 const getEquipos = async (req, res) => {
   try {
-    const result = await pool.query(`
-      SELECT e.*, s.nombre as servicio_nombre 
-      FROM equipos_emergencia e
-      LEFT JOIN servicios s ON e.servicio_id = s.id
-      ORDER BY e.created_at DESC
-    `);
+    const result = await pool.query(`${SELECT_EQUIPO} ORDER BY e.created_at DESC`);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -18,12 +23,7 @@ const getEquipos = async (req, res) => {
 const getEquipoById = async (req, res) => {
   try {
     const { id } = req.params;
-    const result = await pool.query(`
-      SELECT e.*, s.nombre as servicio_nombre 
-      FROM equipos_emergencia e
-      LEFT JOIN servicios s ON e.servicio_id = s.id
-      WHERE e.id = $1
-    `, [id]);
+    const result = await pool.query(`${SELECT_EQUIPO} WHERE e.id = $1`, [id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
     res.json(result.rows[0]);
   } catch (error) {
@@ -33,11 +33,11 @@ const getEquipoById = async (req, res) => {
 
 const createEquipo = async (req, res) => {
   try {
-    const { servicio_id, nombre, ubicacion, tipo, num_candado } = req.body;
+    const { servicio_id, nombre, ubicacion_id, ubicacion, tipo, num_candado } = req.body;
     const result = await pool.query(`
-      INSERT INTO equipos_emergencia (servicio_id, nombre, ubicacion, tipo, num_candado)
-      VALUES ($1, $2, $3, $4, $5) RETURNING *
-    `, [servicio_id, nombre, ubicacion, tipo, num_candado]);
+      INSERT INTO equipos_emergencia (servicio_id, nombre, ubicacion_id, ubicacion, tipo, num_candado)
+      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *
+    `, [servicio_id, nombre, ubicacion_id || null, ubicacion || null, tipo, num_candado]);
 
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(req.usuario.id, 'CREAR', 'equipos', `Creó equipo: ${nombre}`, ip);
@@ -51,12 +51,12 @@ const createEquipo = async (req, res) => {
 const updateEquipo = async (req, res) => {
   try {
     const { id } = req.params;
-    const { servicio_id, nombre, ubicacion, tipo, num_candado, estado, activo } = req.body;
+    const { servicio_id, nombre, ubicacion_id, ubicacion, tipo, num_candado, estado, activo } = req.body;
     const result = await pool.query(`
       UPDATE equipos_emergencia 
-      SET servicio_id=$1, nombre=$2, ubicacion=$3, tipo=$4, num_candado=$5, estado=$6, activo=$7
-      WHERE id=$8 RETURNING *
-    `, [servicio_id, nombre, ubicacion, tipo, num_candado, estado, activo, id]);
+      SET servicio_id=$1, nombre=$2, ubicacion_id=$3, ubicacion=$4, tipo=$5, num_candado=$6, estado=$7, activo=$8
+      WHERE id=$9 RETURNING *
+    `, [servicio_id, nombre, ubicacion_id || null, ubicacion || null, tipo, num_candado, estado, activo, id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
 
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
@@ -82,16 +82,35 @@ const deleteEquipo = async (req, res) => {
   }
 };
 
+// Abrir o cerrar equipo — solo quien abre puede cerrar (el admin siempre puede, como excepción)
 const cambiarEstado = async (req, res) => {
   try {
     const { id } = req.params;
     const { estado, num_candado } = req.body;
-    const result = await pool.query(`
-      UPDATE equipos_emergencia 
-      SET estado=$1, num_candado=$2
-      WHERE id=$3 RETURNING *
-    `, [estado, num_candado, id]);
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const actual = await pool.query('SELECT abierto_por FROM equipos_emergencia WHERE id = $1', [id]);
+    if (actual.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const abiertoPor = actual.rows[0].abierto_por;
+
+    if (estado === 'cerrado' && abiertoPor && abiertoPor !== req.usuario.id && req.usuario.rol !== 'admin') {
+      return res.status(403).json({
+        error: 'Solo el usuario que abrió este equipo puede cerrarlo. Si esa persona no está disponible, un administrador puede hacerlo.'
+      });
+    }
+
+    let result;
+    if (estado === 'abierto') {
+      result = await pool.query(`
+        UPDATE equipos_emergencia SET estado=$1, num_candado=$2, abierto_por=$3, fecha_apertura=NOW()
+        WHERE id=$4 RETURNING *
+      `, [estado, num_candado, req.usuario.id, id]);
+    } else {
+      result = await pool.query(`
+        UPDATE equipos_emergencia SET estado=$1, num_candado=$2, abierto_por=NULL, fecha_apertura=NULL
+        WHERE id=$3 RETURNING *
+      `, [estado, num_candado, id]);
+    }
 
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(req.usuario.id, 'ESTADO', 'equipos', `Cambió estado a ${estado} equipo ID: ${id}`, ip);
@@ -101,5 +120,4 @@ const cambiarEstado = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
-
 module.exports = { getEquipos, getEquipoById, createEquipo, updateEquipo, deleteEquipo, cambiarEstado };
