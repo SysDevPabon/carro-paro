@@ -18,7 +18,7 @@ const navItems = [
   { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
   { path: '/auditoria', label: 'Auditoría', icon: Shield, roles: ['admin'] },
   { path: '/reportes', label: 'Reportes', icon: FileBarChart, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente'] },
+  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente','enfermeria'] },
   { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
 

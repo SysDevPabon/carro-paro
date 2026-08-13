@@ -8,7 +8,7 @@ import { Upload, CheckCircle2, XCircle, Lock, Unlock } from 'lucide-react';
 export default function CargaMasiva() {
   const { usuario } = useAuth();
   const esAdmin = usuario?.rol === 'admin';
-  const puedeUsar = ['admin', 'regente'].includes(usuario?.rol);
+  const puedeUsar = ['admin', 'regente', 'enfermeria'].includes(usuario?.rol);
 
   const [equipos, setEquipos] = useState([]);
   const [equipoId, setEquipoId] = useState('');

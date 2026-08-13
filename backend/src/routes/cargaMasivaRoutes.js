@@ -20,7 +20,7 @@ const upload = multer({
   }
 });
 
-const AUTORIZADOS = ['admin', 'regente'];
+const AUTORIZADOS = ['admin', 'regente','enfermeria'];
 
 router.post('/validar/:equipo_id',
   verificarToken, verificarRol(...AUTORIZADOS),
