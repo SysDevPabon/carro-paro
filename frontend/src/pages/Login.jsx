@@ -32,7 +32,7 @@ export default function Login() {
           <div className="text-center mb-8">
             <div className="text-5xl mb-4">🚨</div>
             <h1 className="text-2xl font-bold text-gray-800">Equipos de Emergencia</h1>
-            <p className="text-sm text-gray-500 mt-1">Clínica Cardiovascular Pabón</p>
+            <p className="text-sm text-gray-500 mt-1">Clínica Pabón</p>
           </div>
 
           {error && (

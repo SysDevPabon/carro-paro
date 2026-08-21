@@ -144,4 +144,18 @@ export const getAuditoria = () => api.get('/auditoria');
 export const getAuditoriaByUsuario = (usuario_id) => api.get(`/auditoria/usuario/${usuario_id}`);
 export const getAuditoriaByModulo = (modulo) => api.get(`/auditoria/modulo/${modulo}`);
 
+// Equipos biomédicos
+export const getEquiposBiomedicos = () => api.get('/equipos-biomedicos');
+export const getEquipoBiomedicoById = (id) => api.get(`/equipos-biomedicos/${id}`);
+export const getEquiposBiomedicosByEquipo = (equipo_id) => api.get(`/equipos-biomedicos/equipo/${equipo_id}`);
+export const getMovimientosBiomedico = (id) => api.get(`/equipos-biomedicos/${id}/movimientos`);
+export const createEquipoBiomedico = (data) => api.post('/equipos-biomedicos', data);
+export const updateEquipoBiomedico = (id, data) => api.put(`/equipos-biomedicos/${id}`, data);
+export const deleteEquipoBiomedico = (id) => api.delete(`/equipos-biomedicos/${id}`);
+
+// Mantenimientos
+export const getMantenimientosByEquipo = (equipo_biomedico_id) => api.get(`/mantenimientos/equipo/${equipo_biomedico_id}`);
+export const getProximosMantenimientos = () => api.get('/mantenimientos/proximos');
+export const createMantenimiento = (data) => api.post('/mantenimientos', data);
+
 export default api;
