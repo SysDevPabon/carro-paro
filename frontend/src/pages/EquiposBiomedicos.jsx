@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { ChevronDown, ChevronRight, Wrench } from 'lucide-react';
 
 const formEBVacio = {
-  nombre: '', marca: '', modelo: '', serial: '', equipo_id: '', observaciones: ''
+  nombre: '', marca: '', modelo: '', serial: '', numero_activo_fijo: '', equipo_id: '', observaciones: ''
 };
 const formMantVacio = { fecha_mantenimiento: '', tipo: 'Preventivo', descripcion: '', proxima_fecha: '' };
 
@@ -75,7 +75,8 @@ export default function EquiposBiomedicos() {
     setEditando(eb);
     setFormEB({
       nombre: eb.nombre, marca: eb.marca || '', modelo: eb.modelo || '',
-      serial: eb.serial, equipo_id: eb.equipo_id || '', observaciones: ''
+      serial: eb.serial, numero_activo_fijo: eb.numero_activo_fijo || '',
+      equipo_id: eb.equipo_id || '', observaciones: ''
     });
     setShowForm(true);
     setError('');
@@ -157,7 +158,12 @@ export default function EquiposBiomedicos() {
               <input type="text" value={formEB.modelo}
                 onChange={(e) => setFormEB({ ...formEB, modelo: e.target.value })} className={inputClass} />
             </div>
-            <div className="col-span-2">
+            <div>
+              <label className="block text-sm text-gray-600 mb-1">Número de activo fijo</label>
+              <input type="text" value={formEB.numero_activo_fijo} placeholder="Ej: AF-2026-0134"
+                onChange={(e) => setFormEB({ ...formEB, numero_activo_fijo: e.target.value })} className={inputClass} />
+            </div>
+            <div>
               <label className="block text-sm text-gray-600 mb-1">Asignar a equipo de emergencia</label>
               <select value={formEB.equipo_id}
                 onChange={(e) => setFormEB({ ...formEB, equipo_id: e.target.value })} className={inputClass}>
@@ -189,6 +195,7 @@ export default function EquiposBiomedicos() {
                 <th className="px-3 py-2 text-left text-gray-600">Nombre</th>
                 <th className="px-3 py-2 text-left text-gray-600">Marca / Modelo</th>
                 <th className="px-3 py-2 text-left text-gray-600">Serial</th>
+                <th className="px-3 py-2 text-left text-gray-600">Activo fijo</th>
                 <th className="px-3 py-2 text-left text-gray-600">Asignado a</th>
                 {puedeGestionar && <th className="px-3 py-2 text-left text-gray-600">Acciones</th>}
               </tr>
@@ -205,6 +212,7 @@ export default function EquiposBiomedicos() {
                     <td className="px-3 py-2 font-medium text-gray-800">{eb.nombre}</td>
                     <td className="px-3 py-2 text-gray-600">{[eb.marca, eb.modelo].filter(Boolean).join(' · ') || '—'}</td>
                     <td className="px-3 py-2 text-gray-600 font-mono text-xs">{eb.serial}</td>
+                    <td className="px-3 py-2 text-gray-600 font-mono text-xs">{eb.numero_activo_fijo || '—'}</td>
                     <td className="px-3 py-2">
                       {eb.equipo_id ? (
                         <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
@@ -225,9 +233,8 @@ export default function EquiposBiomedicos() {
 
                   {expandido[eb.id] && (
                     <tr>
-                      <td colSpan={puedeGestionar ? 6 : 5} className="px-3 py-3 bg-gray-50">
+                      <td colSpan={puedeGestionar ? 7 : 6} className="px-3 py-3 bg-gray-50">
                         <div className="grid grid-cols-2 gap-4">
-                          {/* Historial de movimientos */}
                           <div>
                             <p className="text-xs font-semibold text-gray-700 mb-2">Historial de movimientos</p>
                             {!movimientos[eb.id] || movimientos[eb.id].length === 0 ? (
@@ -249,7 +256,6 @@ export default function EquiposBiomedicos() {
                             )}
                           </div>
 
-                          {/* Historial de mantenimientos */}
                           <div>
                             <div className="flex justify-between items-center mb-2">
                               <p className="text-xs font-semibold text-gray-700">Historial de mantenimientos</p>

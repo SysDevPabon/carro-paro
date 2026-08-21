@@ -20,8 +20,7 @@ const navItems = [
   { path: '/auditoria', label: 'Auditoría', icon: Shield, roles: ['admin'] },
   { path: '/reportes', label: 'Reportes', icon: FileBarChart, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
   { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente','enfermeria'] },
-  { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
+   { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
 
 export default function MainLayout({ children }) {

@@ -28,7 +28,6 @@ const getEquipoBiomedicoById = async (req, res) => {
   }
 };
 
-// Equipos biomédicos asignados a un equipo de emergencia — usado en el reporte FR-GAH-10
 const getEquiposBiomedicosByEquipo = async (req, res) => {
   try {
     const { equipo_id } = req.params;
@@ -42,7 +41,6 @@ const getEquiposBiomedicosByEquipo = async (req, res) => {
   }
 };
 
-// Historial de movimientos de un equipo biomédico específico
 const getMovimientosBiomedico = async (req, res) => {
   try {
     const { id } = req.params;
@@ -63,7 +61,7 @@ const getMovimientosBiomedico = async (req, res) => {
 const createEquipoBiomedico = async (req, res) => {
   const client = await pool.connect();
   try {
-    const { nombre, marca, modelo, serial, equipo_id, observaciones } = req.body;
+    const { nombre, marca, modelo, serial, numero_activo_fijo, equipo_id, observaciones } = req.body;
     if (!nombre || !nombre.trim()) {
       return res.status(400).json({ error: 'El nombre del equipo biomédico es obligatorio' });
     }
@@ -74,13 +72,12 @@ const createEquipoBiomedico = async (req, res) => {
     await client.query('BEGIN');
 
     const result = await client.query(`
-      INSERT INTO equipos_biomedicos (nombre, marca, modelo, serial, equipo_id)
-      VALUES ($1, $2, $3, $4, $5) RETURNING *
-    `, [nombre.trim(), marca || null, modelo || null, serial.trim(), equipo_id || null]);
+      INSERT INTO equipos_biomedicos (nombre, marca, modelo, serial, numero_activo_fijo, equipo_id)
+      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *
+    `, [nombre.trim(), marca || null, modelo || null, serial.trim(), numero_activo_fijo?.trim() || null, equipo_id || null]);
 
     const nuevo = result.rows[0];
 
-    // Si nace ya asignado a un equipo, se registra como primer movimiento
     if (equipo_id) {
       await client.query(`
         INSERT INTO equipos_biomedicos_movimientos (equipo_biomedico_id, equipo_id, usuario_id, observaciones)
@@ -97,7 +94,7 @@ const createEquipoBiomedico = async (req, res) => {
   } catch (error) {
     await client.query('ROLLBACK');
     if (error.code === '23505') {
-      return res.status(400).json({ error: 'Ya existe un equipo biomédico con ese número de serie' });
+      return res.status(400).json({ error: 'Ya existe un equipo biomédico con ese serial o número de activo fijo' });
     }
     res.status(500).json({ error: error.message });
   } finally {
@@ -105,12 +102,11 @@ const createEquipoBiomedico = async (req, res) => {
   }
 };
 
-// Actualizar datos — y si cambia el equipo asignado, registra el movimiento automáticamente
 const updateEquipoBiomedico = async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { nombre, marca, modelo, serial, equipo_id, activo, observaciones } = req.body;
+    const { nombre, marca, modelo, serial, numero_activo_fijo, equipo_id, activo, observaciones } = req.body;
 
     if (!serial || !serial.trim()) {
       return res.status(400).json({ error: 'El número de serie es obligatorio' });
@@ -128,11 +124,10 @@ const updateEquipoBiomedico = async (req, res) => {
 
     const result = await client.query(`
       UPDATE equipos_biomedicos
-      SET nombre=$1, marca=$2, modelo=$3, serial=$4, equipo_id=$5, activo=$6
-      WHERE id=$7 RETURNING *
-    `, [nombre.trim(), marca || null, modelo || null, serial.trim(), equipoNuevo, activo, id]);
+      SET nombre=$1, marca=$2, modelo=$3, serial=$4, numero_activo_fijo=$5, equipo_id=$6, activo=$7
+      WHERE id=$8 RETURNING *
+    `, [nombre.trim(), marca || null, modelo || null, serial.trim(), numero_activo_fijo?.trim() || null, equipoNuevo, activo, id]);
 
-    // Solo registra un movimiento si la asignación realmente cambió
     if (equipoAnterior !== equipoNuevo) {
       await client.query(`
         INSERT INTO equipos_biomedicos_movimientos (equipo_biomedico_id, equipo_id, usuario_id, observaciones)
@@ -149,7 +144,7 @@ const updateEquipoBiomedico = async (req, res) => {
   } catch (error) {
     await client.query('ROLLBACK');
     if (error.code === '23505') {
-      return res.status(400).json({ error: 'Ya existe un equipo biomédico con ese número de serie' });
+      return res.status(400).json({ error: 'Ya existe un equipo biomédico con ese serial o número de activo fijo' });
     }
     res.status(500).json({ error: error.message });
   } finally {

@@ -35,6 +35,13 @@ const armarReporteEquipo = async (equipo_id) => {
     ORDER BY l.fecha_vencimiento ASC NULLS LAST
   `, [equipo_id]);
 
+  const biomedicos = await pool.query(`
+    SELECT nombre, marca, modelo, serial, numero_activo_fijo
+    FROM equipos_biomedicos
+    WHERE equipo_id = $1 AND activo = true
+    ORDER BY nombre ASC
+  `, [equipo_id]);
+
   const verificacion = await pool.query(`
     SELECT v.*,
       u1.nombre AS usuario_entrega_nombre,
@@ -59,7 +66,8 @@ const armarReporteEquipo = async (equipo_id) => {
       ...i,
       lotes: lotes.rows.filter(l => l.item_id === i.id)
     })),
-    verificacion: verificacion.rows[0] || null
+    verificacion: verificacion.rows[0] || null,
+    biomedicos: biomedicos.rows
   };
 };
 
@@ -258,7 +266,6 @@ const consultarDetalle = async (desde, hasta) => {
   return result.rows;
 };
 
-// Vista en pantalla — JSON con resumen y detalle
 const getReporteGestion = async (req, res) => {
   try {
     const { desde, hasta } = req.query;
@@ -281,7 +288,6 @@ const getReporteGestion = async (req, res) => {
   }
 };
 
-// Descarga directa en Excel — mismo contenido, dos hojas
 const getReporteGestionExcel = async (req, res) => {
   try {
     const { desde, hasta } = req.query;

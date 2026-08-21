@@ -36,7 +36,7 @@ const plural = (cantidad, unidad) => {
 };
 
 // ---------- Documento de un equipo (FR-GAH-10) ----------
-function DocumentoEquipo({ config, equipo, items, verificacion }) {
+function DocumentoEquipo({ config, equipo, items, verificacion, biomedicos }) {
   const porCategoria = CATEGORIAS
     .map(cat => ({ ...cat, items: items.filter(i => i.categoria === cat.valor) }))
     .filter(cat => cat.items.length > 0);
@@ -173,6 +173,36 @@ function DocumentoEquipo({ config, equipo, items, verificacion }) {
         </tbody>
       </table>
 
+      {/* Equipos biomédicos asignados */}
+      {biomedicos && biomedicos.length > 0 && (
+        <table className="w-full border-collapse border border-black mt-3 text-xs">
+          <thead>
+            <tr className="bg-gray-200">
+              <th colSpan={4} className="border border-black p-1 text-center font-bold">
+                EQUIPOS BIOMÉDICOS ASIGNADOS
+              </th>
+            </tr>
+            <tr>
+              <th className="border border-black p-1">NOMBRE</th>
+              <th className="border border-black p-1">MARCA</th>
+              <th className="border border-black p-1">MODELO</th>
+              <th className="border border-black p-1">SERIAL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {biomedicos.map((b, i) => (
+              <tr key={i}>
+                <td className="border border-black p-1">{b.nombre}</td>
+                <td className="border border-black p-1">{b.marca || ''}</td>
+                <td className="border border-black p-1">{b.modelo || ''}</td>
+                <td className="border border-black p-1">{b.serial}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {/* Observaciones */}
       <table className="w-full border-collapse border border-black mt-3 text-xs">
         <tbody>
           <tr>
@@ -629,6 +659,7 @@ export default function Reportes() {
               equipo={data.equipo}
               items={data.items}
               verificacion={data.verificacion}
+              biomedicos={data.biomedicos}
             />
           )}
 
@@ -645,6 +676,7 @@ export default function Reportes() {
                   equipo={rep.equipo}
                   items={rep.items}
                   verificacion={rep.verificacion}
+                  biomedicos={rep.biomedicos}
                 />
               ))
             )
