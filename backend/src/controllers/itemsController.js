@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
+const obtenerEmpresaFiltro = require('../utils/empresaFiltro');
 
 // Query base: item + agregados de sus lotes
 const SELECT_ITEM = `
@@ -81,7 +82,6 @@ const createItem = async (req, res) => {
         unidad_medida || 'unidad', stock_minimo || 1, alto_riesgo || false,
         clase_lassa, tipo_riesgo, laboratorio, reg_sanitario]);
 
-    // Lote inicial si viene en la petición
     if (num_lote || cantidad) {
       await client.query(`
         INSERT INTO items_lotes (item_id, num_lote, cantidad, fecha_vencimiento)
@@ -152,6 +152,14 @@ const deleteItem = async (req, res) => {
 // Lotes por vencer (4 meses) — a nivel de lote, no de producto
 const getItemsPorVencer = async (req, res) => {
   try {
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = ['4 months'];
+    let condicionEmpresa = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      condicionEmpresa = 'AND s.empresa_id = $2';
+    }
+
     const result = await pool.query(`
       SELECT l.id AS lote_id, l.num_lote, l.cantidad, l.fecha_vencimiento,
              i.id AS item_id, i.nombre, i.categoria, i.unidad_medida, i.alto_riesgo,
@@ -163,9 +171,10 @@ const getItemsPorVencer = async (req, res) => {
       LEFT JOIN servicios s ON s.id = e.servicio_id
       WHERE l.fecha_vencimiento IS NOT NULL
         AND l.cantidad > 0
-        AND l.fecha_vencimiento <= NOW() + INTERVAL '4 months'
+        AND l.fecha_vencimiento <= NOW() + $1::interval
+        ${condicionEmpresa}
       ORDER BY l.fecha_vencimiento ASC
-    `);
+    `, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -175,6 +184,14 @@ const getItemsPorVencer = async (req, res) => {
 // Productos bajo stock mínimo (suma de lotes)
 const getItemsBajoStock = async (req, res) => {
   try {
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [];
+    let condicionEmpresa = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      condicionEmpresa = 'AND s.empresa_id = $1';
+    }
+
     const result = await pool.query(`
       SELECT i.id, i.nombre, i.categoria, i.unidad_medida, i.stock_minimo,
              COALESCE(SUM(l.cantidad), 0)::int AS cantidad_total,
@@ -183,10 +200,11 @@ const getItemsBajoStock = async (req, res) => {
       LEFT JOIN items_lotes l ON l.item_id = i.id
       LEFT JOIN equipos_emergencia e ON e.id = i.equipo_id
       LEFT JOIN servicios s ON s.id = e.servicio_id
+      WHERE 1=1 ${condicionEmpresa}
       GROUP BY i.id, e.nombre, s.nombre
       HAVING COALESCE(SUM(l.cantidad), 0) <= i.stock_minimo
       ORDER BY cantidad_total ASC
-    `);
+    `, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });

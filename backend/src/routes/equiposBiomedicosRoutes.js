@@ -11,8 +11,8 @@ const {
 } = require('../controllers/equiposBiomedicosController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
-const GESTION = ['admin', 'regente'];
+const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'];
+const GESTION = ['admin', 'regente', 'biomedico'];
 
 router.get('/', verificarToken, verificarRol(...LECTURA), getEquiposBiomedicos);
 router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getEquiposBiomedicosByEquipo);

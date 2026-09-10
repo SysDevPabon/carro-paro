@@ -17,7 +17,8 @@ export default function Login() {
     try {
       const res = await api.post('/auth/login', form);
       login(res.data.token, res.data.usuario);
-      navigate('/');
+      const destino = res.data.usuario.rol === 'biomedico' ? '/equipos-biomedicos' : '/';
+      navigate(destino);
     } catch (err) {
       setError('Cédula o contraseña incorrectos');
     } finally {
@@ -49,7 +50,7 @@ export default function Login() {
                 value={form.cedula}
                 onChange={(e) => setForm({ ...form, cedula: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
-                placeholder="Ej: 1085252582"
+                placeholder="Ej: 123456789"
                 required
               />
             </div>

@@ -1,19 +1,28 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
+const obtenerEmpresaFiltro = require('../utils/empresaFiltro');
 
 const SELECT_EQUIPO = `
   SELECT e.*, s.nombre AS servicio_nombre, sd.nombre AS sede_nombre, u.nombre AS ubicacion_nombre,
-    ab.nombre AS abierto_por_nombre
+    ab.nombre AS abierto_por_nombre, em.id AS empresa_id, em.nombre AS empresa_nombre
   FROM equipos_emergencia e
   LEFT JOIN servicios s ON e.servicio_id = s.id
   LEFT JOIN sedes sd ON s.sede_id = sd.id
   LEFT JOIN ubicaciones u ON e.ubicacion_id = u.id
   LEFT JOIN usuarios ab ON e.abierto_por = ab.id
+  LEFT JOIN empresas em ON s.empresa_id = em.id
 `;
 
 const getEquipos = async (req, res) => {
   try {
-    const result = await pool.query(`${SELECT_EQUIPO} ORDER BY e.created_at DESC`);
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [];
+    let where = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      where = 'WHERE s.empresa_id = $1';
+    }
+    const result = await pool.query(`${SELECT_EQUIPO} ${where} ORDER BY e.created_at DESC`, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -23,7 +32,14 @@ const getEquipos = async (req, res) => {
 const getEquipoById = async (req, res) => {
   try {
     const { id } = req.params;
-    const result = await pool.query(`${SELECT_EQUIPO} WHERE e.id = $1`, [id]);
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [id];
+    let where = 'WHERE e.id = $1';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      where += ' AND s.empresa_id = $2';
+    }
+    const result = await pool.query(`${SELECT_EQUIPO} ${where}`, params);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
     res.json(result.rows[0]);
   } catch (error) {
@@ -82,7 +98,6 @@ const deleteEquipo = async (req, res) => {
   }
 };
 
-// Abrir o cerrar equipo — solo quien abre puede cerrar (el admin siempre puede, como excepción)
 const cambiarEstado = async (req, res) => {
   try {
     const { id } = req.params;
@@ -120,4 +135,5 @@ const cambiarEstado = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+
 module.exports = { getEquipos, getEquipoById, createEquipo, updateEquipo, deleteEquipo, cambiarEstado };

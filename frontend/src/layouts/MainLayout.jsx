@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getEmpresas } from '../services/api';
 import {
   LayoutDashboard, HeartPulse, ClipboardList, ArrowUpDown,
   RefreshCw, CheckSquare, Building2, Users, ChevronLeft,
@@ -11,7 +12,7 @@ const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
   { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermeria', 'supervisor'] },
   { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
+  { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, roles: ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'] },
   { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermeria', 'supervisor'] },
   { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, roles: ['admin', 'regente', 'supervisor'] },
   { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, roles: ['admin', 'enfermeria', 'supervisor'] },
@@ -19,15 +20,24 @@ const navItems = [
   { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
   { path: '/auditoria', label: 'Auditoría', icon: Shield, roles: ['admin'] },
   { path: '/reportes', label: 'Reportes', icon: FileBarChart, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente','enfermeria'] },
-   { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
+  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente', 'enfermeria'] },
+  { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
 ];
 
 export default function MainLayout({ children }) {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const { usuario, logout } = useAuth();
+  const { usuario, logout, empresaSeleccionada, cambiarEmpresa } = useAuth();
   const navigate = useNavigate();
+
+  const [empresas, setEmpresas] = useState([]);
+  const esFarmacia = usuario?.rol === 'regente';
+
+  useEffect(() => {
+    if (esFarmacia) {
+      getEmpresas().then(res => setEmpresas(res.data)).catch(() => {});
+    }
+  }, [esFarmacia]);
 
   const handleLogout = () => {
     logout();
@@ -40,7 +50,6 @@ export default function MainLayout({ children }) {
     <div className="flex h-screen bg-gray-100">
       {/* Sidebar */}
       <div className={`${sidebarOpen ? 'w-60' : 'w-16'} bg-gray-900 text-white transition-all duration-300 flex flex-col`}>
-        {/* Logo */}
         <div className="p-4 border-b border-gray-700">
           {sidebarOpen ? (
             <div>
@@ -52,7 +61,6 @@ export default function MainLayout({ children }) {
           )}
         </div>
 
-        {/* Nav */}
         <nav className="flex-1 py-4">
           {itemsFiltrados.map((item) => {
             const Icon = item.icon;
@@ -73,7 +81,6 @@ export default function MainLayout({ children }) {
           })}
         </nav>
 
-        {/* Usuario y logout */}
         <div className="border-t border-gray-700">
           {sidebarOpen && (
             <div className="px-4 py-3 flex items-center gap-3">
@@ -106,7 +113,22 @@ export default function MainLayout({ children }) {
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center">
           <h1 className="text-lg font-semibold text-gray-800">Sistema de Equipos de Emergencia</h1>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            {esFarmacia && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-500">Trabajando en:</span>
+                <select
+                  value={empresaSeleccionada || ''}
+                  onChange={(e) => cambiarEmpresa(e.target.value || null)}
+                  className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-blue-500 bg-yellow-50"
+                >
+                  <option value="">-- Seleccionar empresa --</option>
+                  {empresas.map(em => (
+                    <option key={em.id} value={em.id}>{em.nombre}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <span className="text-sm text-gray-500">{usuario?.nombre}</span>
             <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-white text-xs font-bold">
               {usuario?.nombre?.charAt(0)}

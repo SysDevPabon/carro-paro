@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const XLSX = require('xlsx');
+const obtenerEmpresaFiltro = require('../utils/empresaFiltro');
 
 // ---------- Reporte de inventario (FR-GAH-10) ----------
 
@@ -9,7 +10,7 @@ const armarReporteEquipo = async (equipo_id) => {
   );
 
   const equipo = await pool.query(`
-    SELECT e.*, s.nombre AS servicio_nombre
+    SELECT e.*, s.nombre AS servicio_nombre, s.empresa_id
     FROM equipos_emergencia e
     LEFT JOIN servicios s ON e.servicio_id = s.id
     WHERE e.id = $1
@@ -76,6 +77,12 @@ const getReporteEquipo = async (req, res) => {
     const { equipo_id } = req.params;
     const data = await armarReporteEquipo(equipo_id);
     if (!data) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    if (empresaFiltro && data.equipo.empresa_id !== empresaFiltro) {
+      return res.status(403).json({ error: 'No tiene acceso a este equipo' });
+    }
+
     res.json(data);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -88,6 +95,11 @@ const getReporteServicio = async (req, res) => {
 
     const servicio = await pool.query('SELECT * FROM servicios WHERE id = $1', [servicio_id]);
     if (servicio.rows.length === 0) return res.status(404).json({ error: 'Servicio no encontrado' });
+
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    if (empresaFiltro && servicio.rows[0].empresa_id !== empresaFiltro) {
+      return res.status(403).json({ error: 'No tiene acceso a este servicio' });
+    }
 
     const equipos = await pool.query(
       'SELECT id FROM equipos_emergencia WHERE servicio_id = $1 AND activo = true ORDER BY nombre ASC',
@@ -126,13 +138,18 @@ const getReporteUtilizados = async (req, res) => {
     );
 
     const equipo = await pool.query(`
-      SELECT e.*, s.nombre AS servicio_nombre
+      SELECT e.*, s.nombre AS servicio_nombre, s.empresa_id
       FROM equipos_emergencia e
       LEFT JOIN servicios s ON e.servicio_id = s.id
       WHERE e.id = $1
     `, [equipo_id]);
 
     if (equipo.rows.length === 0) return res.status(404).json({ error: 'Equipo no encontrado' });
+
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    if (empresaFiltro && equipo.rows[0].empresa_id !== empresaFiltro) {
+      return res.status(403).json({ error: 'No tiene acceso a este equipo' });
+    }
 
     const filtros = ['m.equipo_id = $1'];
     const params = [equipo_id];
@@ -194,7 +211,7 @@ const getReporteUtilizados = async (req, res) => {
 
 // ---------- Reporte de gestión — toda la clínica, por período ----------
 
-const construirFiltrosFecha = (desde, hasta) => {
+const construirFiltros = (desde, hasta, empresaFiltro) => {
   const filtros = [];
   const params = [];
   if (desde) {
@@ -205,11 +222,15 @@ const construirFiltrosFecha = (desde, hasta) => {
     params.push(hasta);
     filtros.push(`m.fecha_hora < ($${params.length}::date + INTERVAL '1 day')`);
   }
+  if (empresaFiltro) {
+    params.push(empresaFiltro);
+    filtros.push(`s.empresa_id = $${params.length}`);
+  }
   return { where: filtros.length ? `WHERE ${filtros.join(' AND ')}` : '', params };
 };
 
-const consultarResumen = async (desde, hasta) => {
-  const { where, params } = construirFiltrosFecha(desde, hasta);
+const consultarResumen = async (desde, hasta, empresaFiltro) => {
+  const { where, params } = construirFiltros(desde, hasta, empresaFiltro);
   const result = await pool.query(`
     SELECT iu.id, iu.nombre, iu.unidad_medida, iu.categoria,
       COUNT(m.id)::int AS num_movimientos,
@@ -222,6 +243,8 @@ const consultarResumen = async (desde, hasta) => {
       ), 0)::int AS total_repuesto
     FROM movimientos m
     JOIN items_carro iu ON iu.id = m.item_id
+    LEFT JOIN equipos_emergencia e ON e.id = m.equipo_id
+    LEFT JOIN servicios s ON s.id = e.servicio_id
     ${where}
     GROUP BY iu.id, iu.nombre, iu.unidad_medida, iu.categoria
     ORDER BY total_usado DESC
@@ -229,8 +252,8 @@ const consultarResumen = async (desde, hasta) => {
   return result.rows;
 };
 
-const consultarDetalle = async (desde, hasta) => {
-  const { where, params } = construirFiltrosFecha(desde, hasta);
+const consultarDetalle = async (desde, hasta, empresaFiltro) => {
+  const { where, params } = construirFiltros(desde, hasta, empresaFiltro);
   const result = await pool.query(`
     SELECT
       m.folio,
@@ -269,9 +292,10 @@ const consultarDetalle = async (desde, hasta) => {
 const getReporteGestion = async (req, res) => {
   try {
     const { desde, hasta } = req.query;
+    const empresaFiltro = obtenerEmpresaFiltro(req);
     const [resumen, detalle] = await Promise.all([
-      consultarResumen(desde, hasta),
-      consultarDetalle(desde, hasta)
+      consultarResumen(desde, hasta, empresaFiltro),
+      consultarDetalle(desde, hasta, empresaFiltro)
     ]);
 
     const totalMovimientos = detalle.length;
@@ -291,9 +315,10 @@ const getReporteGestion = async (req, res) => {
 const getReporteGestionExcel = async (req, res) => {
   try {
     const { desde, hasta } = req.query;
+    const empresaFiltro = obtenerEmpresaFiltro(req);
     const [resumen, detalle] = await Promise.all([
-      consultarResumen(desde, hasta),
-      consultarDetalle(desde, hasta)
+      consultarResumen(desde, hasta, empresaFiltro),
+      consultarDetalle(desde, hasta, empresaFiltro)
     ]);
 
     const filasResumen = resumen.map(r => ({

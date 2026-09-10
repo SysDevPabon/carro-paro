@@ -8,13 +8,22 @@ const api = axios.create({
 });
 
 // Token guardado solo en memoria — se pierde intencionalmente al recargar la página
+// Token guardado solo en memoria — se pierde intencionalmente al recargar la página
 let authToken = null;
 export const setAuthToken = (nuevoToken) => { authToken = nuevoToken; };
 
-// Interceptor — agrega el token automáticamente a cada petición
+// Empresa activa para el rol regente (farmacia) — el selector la actualiza
+let empresaActivaId = null;
+export const setEmpresaActiva = (id) => { empresaActivaId = id; };
+export const getEmpresaActivaId = () => empresaActivaId;
+
+// Interceptor — agrega el token y la empresa activa (si aplica) a cada petición
 api.interceptors.request.use((config) => {
   if (authToken) {
     config.headers.Authorization = `Bearer ${authToken}`;
+  }
+  if (empresaActivaId) {
+    config.headers['X-Empresa-Id'] = empresaActivaId;
   }
   return config;
 });
@@ -47,6 +56,11 @@ export const updateSede = (id, data) => api.put(`/sedes/${id}`, data);
 export const getUbicaciones = () => api.get('/ubicaciones');
 export const createUbicacion = (data) => api.post('/ubicaciones', data);
 export const updateUbicacion = (id, data) => api.put(`/ubicaciones/${id}`, data);
+
+// Empresas
+export const getEmpresas = () => api.get('/empresas');
+export const createEmpresa = (data) => api.post('/empresas', data);
+export const updateEmpresa = (id, data) => api.put(`/empresas/${id}`, data);
 
 // Equipos
 export const getEquipos = () => api.get('/equipos');

@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
+const obtenerEmpresaFiltro = require('../utils/empresaFiltro');
 
 const SELECT_MOV = `
   SELECT m.*,
@@ -13,12 +14,20 @@ const SELECT_MOV = `
   LEFT JOIN items_carro i ON m.item_id = i.id
   LEFT JOIN items_lotes l ON m.lote_id = l.id
   LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
+  LEFT JOIN servicios s ON e.servicio_id = s.id
   LEFT JOIN usuarios u ON m.usuario_id = u.id
 `;
 
 const getMovimientos = async (req, res) => {
   try {
-    const result = await pool.query(`${SELECT_MOV} ORDER BY m.fecha_hora DESC`);
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [];
+    let where = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      where = 'WHERE s.empresa_id = $1';
+    }
+    const result = await pool.query(`${SELECT_MOV} ${where} ORDER BY m.fecha_hora DESC`, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -51,6 +60,14 @@ const getMovimientoById = async (req, res) => {
 // Movimientos sin reposición registrada
 const getMovimientosPendientes = async (req, res) => {
   try {
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [];
+    let condicionEmpresa = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      condicionEmpresa = 'AND s.empresa_id = $1';
+    }
+
     const result = await pool.query(`
          SELECT m.id, m.folio, m.equipo_id, m.item_id, m.lote_id, m.usuario_id,
              m.cantidad_usada, m.descripcion, m.fecha_hora,
@@ -63,12 +80,14 @@ const getMovimientosPendientes = async (req, res) => {
       LEFT JOIN items_carro i ON i.id = m.item_id
       LEFT JOIN items_lotes l ON l.id = m.lote_id
       LEFT JOIN equipos_emergencia e ON e.id = m.equipo_id
+      LEFT JOIN servicios s ON e.servicio_id = s.id
       LEFT JOIN usuarios u ON u.id = m.usuario_id
       WHERE NOT EXISTS (
         SELECT 1 FROM reposiciones r WHERE r.movimiento_id = m.id
       )
+      ${condicionEmpresa}
       ORDER BY m.fecha_hora ASC
-    `);
+    `, params);
     res.json(result.rows);
   } catch (error) {
     console.error('Error en getMovimientosPendientes:', error.message);
@@ -128,7 +147,6 @@ const createMovimiento = async (req, res) => {
 
     await client.query('COMMIT');
 
-    // La auditoría no registra el nombre del paciente (dato sensible)
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(
       req.usuario.id, 'CREAR', 'movimientos',

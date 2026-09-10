@@ -22,10 +22,10 @@ const getServicioById = async (req, res) => {
 
 const createServicio = async (req, res) => {
   try {
-    const { nombre, descripcion, sede_id } = req.body;
+    const { nombre, descripcion, sede_id, empresa_id } = req.body;
     const result = await pool.query(
-      'INSERT INTO servicios (nombre, descripcion, sede_id) VALUES ($1, $2, $3) RETURNING *',
-      [nombre, descripcion, sede_id || null]
+      'INSERT INTO servicios (nombre, descripcion, sede_id, empresa_id) VALUES ($1, $2, $3, $4) RETURNING *',
+      [nombre, descripcion, sede_id || null, empresa_id || null]
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
@@ -36,10 +36,10 @@ const createServicio = async (req, res) => {
 const updateServicio = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre, descripcion, activo, sede_id } = req.body;
+    const { nombre, descripcion, activo, sede_id, empresa_id } = req.body;
     const result = await pool.query(
-      'UPDATE servicios SET nombre=$1, descripcion=$2, activo=$3, sede_id=$4 WHERE id=$5 RETURNING *',
-      [nombre, descripcion, activo, sede_id || null, id]
+      'UPDATE servicios SET nombre=$1, descripcion=$2, activo=$3, sede_id=$4, empresa_id=$5 WHERE id=$6 RETURNING *',
+      [nombre, descripcion, activo, sede_id || null, empresa_id || null, id]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Servicio no encontrado' });
     res.json(result.rows[0]);

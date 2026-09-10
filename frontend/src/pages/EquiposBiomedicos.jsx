@@ -14,7 +14,7 @@ const formMantVacio = { fecha_mantenimiento: '', tipo: 'Preventivo', descripcion
 
 export default function EquiposBiomedicos() {
   const { usuario } = useAuth();
-  const puedeGestionar = ['admin', 'regente'].includes(usuario?.rol);
+  const puedeGestionar = ['admin', 'regente', 'biomedico'].includes(usuario?.rol);
 
   const [lista, setLista] = useState([]);
   const [equipos, setEquipos] = useState([]);

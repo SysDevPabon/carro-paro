@@ -17,16 +17,20 @@ import EquiposBiomedicos from './pages/EquiposBiomedicos';
 import Configuracion from './pages/Configuracion';
 
 function RutaProtegida({ children }) {
-  const { usuario } = useAuth();
+  const { usuario, empresaSeleccionada } = useAuth();
   if (!usuario) return <Navigate to="/login" />;
-  return <MainLayout>{children}</MainLayout>;
+  return (
+    <MainLayout>
+      <div key={empresaSeleccionada || 'todas'}>{children}</div>
+    </MainLayout>
+  );
 }
 
 function AppRoutes() {
   const { usuario } = useAuth();
   return (
     <Routes>
-      <Route path="/login" element={usuario ? <Navigate to="/" /> : <Login />} />
+      <Route path="/login" element={usuario ? <Navigate to={usuario.rol === 'biomedico' ? '/equipos-biomedicos' : '/'} /> : <Login />} />
       <Route path="/" element={<RutaProtegida><Dashboard /></RutaProtegida>} />
       <Route path="/equipos" element={<RutaProtegida><Equipos /></RutaProtegida>} />
       <Route path="/items" element={<RutaProtegida><Items /></RutaProtegida>} />

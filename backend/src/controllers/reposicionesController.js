@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const registrarAuditoria = require('../config/auditoria');
+const obtenerEmpresaFiltro = require('../utils/empresaFiltro');
 
 const SELECT_REP = `
   SELECT r.*,
@@ -16,12 +17,20 @@ const SELECT_REP = `
   LEFT JOIN items_lotes l ON r.lote_id = l.id
   LEFT JOIN movimientos m ON r.movimiento_id = m.id
   LEFT JOIN equipos_emergencia e ON m.equipo_id = e.id
+  LEFT JOIN servicios s ON e.servicio_id = s.id
   LEFT JOIN usuarios u ON r.usuario_id = u.id
 `;
 
 const getReposiciones = async (req, res) => {
   try {
-    const result = await pool.query(`${SELECT_REP} ORDER BY r.fecha_hora DESC`);
+    const empresaFiltro = obtenerEmpresaFiltro(req);
+    const params = [];
+    let where = '';
+    if (empresaFiltro) {
+      params.push(empresaFiltro);
+      where = 'WHERE s.empresa_id = $1';
+    }
+    const result = await pool.query(`${SELECT_REP} ${where} ORDER BY r.fecha_hora DESC`, params);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -68,7 +77,6 @@ const createReposicion = async (req, res) => {
       return res.status(400).json({ error: 'Debe indicar el producto que se repone' });
     }
 
-    // Si no se especifica equivalente, se repone el mismo producto
     const destino_id = item_repuesto_id || item_id;
 
     await client.query('BEGIN');
@@ -81,7 +89,6 @@ const createReposicion = async (req, res) => {
       return res.status(404).json({ error: 'Producto a reponer no encontrado' });
     }
 
-    // ¿Ya existe ese lote para el producto destino?
     const existente = await client.query(
       'SELECT id FROM items_lotes WHERE item_id = $1 AND num_lote = $2',
       [destino_id, num_lote]
@@ -102,7 +109,6 @@ const createReposicion = async (req, res) => {
       lote_id = nuevo.rows[0].id;
     }
 
-    // Actualizar datos del producto destino si vienen
     if (laboratorio || reg_sanitario || presentacion_repuesto) {
       await client.query(`
         UPDATE items_carro SET

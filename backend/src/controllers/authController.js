@@ -8,10 +8,12 @@ const login = async (req, res) => {
   try {
     const { cedula, password } = req.body;
 
-    const result = await pool.query(
-      'SELECT * FROM usuarios WHERE cedula = $1 AND activo = true',
-      [cedula]
-    );
+    const result = await pool.query(`
+      SELECT u.*, e.nombre AS empresa_nombre
+      FROM usuarios u
+      LEFT JOIN empresas e ON u.empresa_id = e.id
+      WHERE u.cedula = $1 AND u.activo = true
+    `, [cedula]);
 
     if (result.rows.length === 0) {
       return res.status(401).json({ error: 'Credenciales incorrectas' });
@@ -25,12 +27,11 @@ const login = async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: usuario.id, nombre: usuario.nombre, cedula: usuario.cedula, rol: usuario.rol },
+      { id: usuario.id, nombre: usuario.nombre, cedula: usuario.cedula, rol: usuario.rol, empresa_id: usuario.empresa_id },
       process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
 
-    // Registrar auditoría
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     await registrarAuditoria(usuario.id, 'LOGIN', 'auth', `Inicio de sesión exitoso`, ip);
 
@@ -41,7 +42,9 @@ const login = async (req, res) => {
         nombre: usuario.nombre,
         cedula: usuario.cedula,
         email: usuario.email,
-        rol: usuario.rol
+        rol: usuario.rol,
+        empresa_id: usuario.empresa_id,
+        empresa_nombre: usuario.empresa_nombre
       }
     });
   } catch (error) {
@@ -52,10 +55,12 @@ const login = async (req, res) => {
 // Perfil del usuario autenticado
 const perfil = async (req, res) => {
   try {
-    const result = await pool.query(
-      'SELECT id, nombre, cedula, email, rol, activo FROM usuarios WHERE id = $1',
-      [req.usuario.id]
-    );
+    const result = await pool.query(`
+      SELECT u.id, u.nombre, u.cedula, u.email, u.rol, u.activo, u.empresa_id, e.nombre AS empresa_nombre
+      FROM usuarios u
+      LEFT JOIN empresas e ON u.empresa_id = e.id
+      WHERE u.id = $1
+    `, [req.usuario.id]);
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
