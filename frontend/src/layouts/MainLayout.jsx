@@ -10,7 +10,7 @@ import {
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermeria', 'supervisor'] },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermeria', 'supervisor', 'biomedico'] },
   { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
   { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, roles: ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'] },
   { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermeria', 'supervisor'] },

@@ -18,7 +18,8 @@ const getMantenimientosByEquipo = async (req, res) => {
   }
 };
 
-// Próximos mantenimientos — para futuras alertas, igual que los vencimientos de medicamentos
+// Próximos mantenimientos/calibraciones — una alerta independiente por cada tipo,
+// para que un mantenimiento reciente no oculte una calibración vencida (o al revés)
 const getProximosMantenimientos = async (req, res) => {
   try {
     const result = await pool.query(`
@@ -28,9 +29,9 @@ const getProximosMantenimientos = async (req, res) => {
       WHERE m.proxima_fecha IS NOT NULL
         AND m.proxima_fecha <= NOW() + INTERVAL '2 months'
         AND m.id IN (
-          SELECT DISTINCT ON (equipo_biomedico_id) id
+          SELECT DISTINCT ON (equipo_biomedico_id, tipo) id
           FROM equipos_biomedicos_mantenimientos
-          ORDER BY equipo_biomedico_id, fecha_mantenimiento DESC
+          ORDER BY equipo_biomedico_id, tipo, fecha_mantenimiento DESC
         )
       ORDER BY m.proxima_fecha ASC
     `);

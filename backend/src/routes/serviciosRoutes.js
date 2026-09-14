@@ -9,7 +9,7 @@ const {
 } = require('../controllers/serviciosController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'];
 
 router.get('/', verificarToken, verificarRol(...LECTURA), getServicios);
 router.get('/:id', verificarToken, verificarRol(...LECTURA), getServicioById);

@@ -280,6 +280,7 @@ export default function EquiposBiomedicos() {
                                     className="border border-gray-300 rounded px-2 py-1 text-xs">
                                     <option value="Preventivo">Preventivo</option>
                                     <option value="Correctivo">Correctivo</option>
+                                    <option value="Calibración">Calibración</option>
                                   </select>
                                 </div>
                                 <input type="text" value={formMant.descripcion} placeholder="Descripción"

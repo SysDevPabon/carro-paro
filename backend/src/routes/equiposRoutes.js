@@ -15,6 +15,6 @@ router.get('/:id', verificarToken, verificarRol('admin', 'enfermeria', 'regente'
 router.post('/', verificarToken, verificarRol('admin'), createEquipo);
 router.put('/:id', verificarToken, verificarRol('admin'), updateEquipo);
 router.delete('/:id', verificarToken, verificarRol('admin'), deleteEquipo);
-router.patch('/:id/estado', verificarToken, verificarRol('admin', 'enfermeria'), cambiarEstado);
+router.patch('/:id/estado', verificarToken, verificarRol('admin', 'enfermeria','biomedico'), cambiarEstado);
 
 module.exports = router;

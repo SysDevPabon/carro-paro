@@ -3,7 +3,7 @@ const router = express.Router();
 const { getUbicaciones, createUbicacion, updateUbicacion } = require('../controllers/ubicacionesController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'];
 
 router.get('/', verificarToken, verificarRol(...LECTURA), getUbicaciones);
 router.post('/', verificarToken, verificarRol('admin'), createUbicacion);

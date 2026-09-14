@@ -20,6 +20,7 @@ const formVacio = {
 
 export default function Equipos() {
   const { usuario } = useAuth();
+  const esBiomedico = usuario?.rol === 'biomedico';
 
   const [equipos, setEquipos] = useState([]);
   const [servicios, setServicios] = useState([]);
@@ -30,6 +31,9 @@ export default function Equipos() {
   const [editando, setEditando] = useState(null);
   const [form, setForm] = useState(formVacio);
   const [error, setError] = useState('');
+
+  const [cerrandoEquipo, setCerrandoEquipo] = useState(null);
+  const [nuevoCandado, setNuevoCandado] = useState('');
 
   const cargarTodo = async () => {
     try {
@@ -97,15 +101,33 @@ export default function Equipos() {
     }
   };
 
-  const handleCambiarEstado = async (equipo) => {
-    const nuevoEstado = equipo.estado === 'cerrado' ? 'abierto' : 'cerrado';
+  // Abrir es inmediato; cerrar primero pide el número de candado nuevo (nuevo sello físico)
+  const iniciarCambioEstado = (equipo) => {
+    setError('');
+    if (equipo.estado === 'cerrado') {
+      ejecutarCambioEstado(equipo, 'abierto', equipo.num_candado);
+    } else {
+      setCerrandoEquipo(equipo);
+      setNuevoCandado('');
+    }
+  };
+
+  const ejecutarCambioEstado = async (equipo, nuevoEstado, num_candado) => {
     setError('');
     try {
-      await cambiarEstadoEquipo(equipo.id, { estado: nuevoEstado, num_candado: equipo.num_candado });
+      await cambiarEstadoEquipo(equipo.id, { estado: nuevoEstado, num_candado });
+      setCerrandoEquipo(null);
+      setNuevoCandado('');
       cargarTodo();
     } catch (err) {
       setError(err.response?.data?.error || 'No se pudo cambiar el estado del equipo');
     }
+  };
+
+  const confirmarCierre = (e) => {
+    e.preventDefault();
+    if (!nuevoCandado.trim()) return setError('Debe indicar el número de candado nuevo');
+    ejecutarCambioEstado(cerrandoEquipo, 'cerrado', nuevoCandado.trim());
   };
 
   const inputClass = "w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500";
@@ -116,9 +138,11 @@ export default function Equipos() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold text-gray-800">Equipos de emergencia</h2>
-        <button onClick={abrirNuevo} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">
-          + Nuevo equipo
-        </button>
+        {!esBiomedico && (
+          <button onClick={abrirNuevo} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">
+            + Nuevo equipo
+          </button>
+        )}
       </div>
 
       {error && (
@@ -205,37 +229,61 @@ export default function Equipos() {
           {equipos.map(equipo => {
             const puedeCerrar = equipo.abierto_por === usuario?.id || usuario?.rol === 'admin';
             return (
-              <div key={equipo.id} className="px-4 py-3 flex justify-between items-center">
-                <div>
-                  <p className="font-medium text-gray-800 text-sm">{equipo.nombre}</p>
-                  <p className="text-xs text-gray-500">
-                    {equipo.sede_nombre} · {equipo.servicio_nombre} · {tipoLabel(equipo.tipo)} · Candado: {equipo.num_candado}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    {equipo.ubicacion_nombre || 'Sin ubicación'}{equipo.ubicacion ? ` · ${equipo.ubicacion}` : ''}
-                  </p>
-                  {equipo.estado === 'abierto' && equipo.abierto_por_nombre && (
-                    <p className="text-xs text-yellow-700 mt-1">Abierto por: {equipo.abierto_por_nombre}</p>
-                  )}
+              <React.Fragment key={equipo.id}>
+                <div className="px-4 py-3 flex justify-between items-center">
+                  <div>
+                    <p className="font-medium text-gray-800 text-sm">{equipo.nombre}</p>
+                    <p className="text-xs text-gray-500">
+                      {equipo.sede_nombre} · {equipo.servicio_nombre} · {tipoLabel(equipo.tipo)} · Candado: {equipo.num_candado}
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      {equipo.ubicacion_nombre || 'Sin ubicación'}{equipo.ubicacion ? ` · ${equipo.ubicacion}` : ''}
+                    </p>
+                    {equipo.estado === 'abierto' && equipo.abierto_por_nombre && (
+                      <p className="text-xs text-yellow-700 mt-1">Abierto por: {equipo.abierto_por_nombre}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium
+                      ${equipo.estado === 'cerrado' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                      {equipo.estado}
+                    </span>
+                    <button
+                      onClick={() => iniciarCambioEstado(equipo)}
+                      disabled={equipo.estado === 'abierto' && !puedeCerrar}
+                      title={equipo.estado === 'abierto' && !puedeCerrar ? 'Solo quien abrió este equipo (o un admin) puede cerrarlo' : ''}
+                      className="text-xs bg-gray-100 px-2 py-1 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {equipo.estado === 'cerrado' ? 'Abrir' : 'Cerrar'}
+                    </button>
+                    {!esBiomedico && (
+                      <button onClick={() => abrirEditar(equipo)} className="text-sm text-blue-600 hover:underline">
+                        Editar
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium
-                    ${equipo.estado === 'cerrado' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                    {equipo.estado}
-                  </span>
-                  <button
-                    onClick={() => handleCambiarEstado(equipo)}
-                    disabled={equipo.estado === 'abierto' && !puedeCerrar}
-                    title={equipo.estado === 'abierto' && !puedeCerrar ? 'Solo quien abrió este equipo (o un admin) puede cerrarlo' : ''}
-                    className="text-xs bg-gray-100 px-2 py-1 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    {equipo.estado === 'cerrado' ? 'Abrir' : 'Cerrar'}
-                  </button>
-                  <button onClick={() => abrirEditar(equipo)} className="text-sm text-blue-600 hover:underline">
-                    Editar
-                  </button>
-                </div>
-              </div>
+
+                {cerrandoEquipo?.id === equipo.id && (
+                  <form onSubmit={confirmarCierre} className="px-4 py-3 bg-yellow-50 border-t border-yellow-200 flex gap-2 items-end">
+                    <div className="flex-1">
+                      <label className="block text-xs text-gray-600 mb-1">
+                        Número de candado nuevo (sello al cerrar) *
+                      </label>
+                      <input type="text" value={nuevoCandado} autoFocus
+                        onChange={(e) => setNuevoCandado(e.target.value)}
+                        className={inputClass} />
+                    </div>
+                    <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">
+                      Confirmar cierre
+                    </button>
+                    <button type="button" onClick={() => { setCerrandoEquipo(null); setError(''); }}
+                      className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-200">
+                      Cancelar
+                    </button>
+                  </form>
+                )}
+              </React.Fragment>
             );
           })}
         </div>
