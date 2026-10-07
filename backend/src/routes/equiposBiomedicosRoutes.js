@@ -10,16 +10,16 @@ const {
   deleteEquipoBiomedico
 } = require('../controllers/equiposBiomedicosController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'];
-const GESTION = ['admin', 'regente', 'biomedico'];
+const PERMISO = verificarPermisoDinamico('equipos_biomedicos');
 
-router.get('/', verificarToken, verificarRol(...LECTURA), getEquiposBiomedicos);
-router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getEquiposBiomedicosByEquipo);
-router.get('/:id/movimientos', verificarToken, verificarRol(...LECTURA), getMovimientosBiomedico);
-router.get('/:id', verificarToken, verificarRol(...LECTURA), getEquipoBiomedicoById);
-router.post('/', verificarToken, verificarRol(...GESTION), createEquipoBiomedico);
-router.put('/:id', verificarToken, verificarRol(...GESTION), updateEquipoBiomedico);
+router.get('/', verificarToken, PERMISO, getEquiposBiomedicos);
+router.get('/equipo/:equipo_id', verificarToken, PERMISO, getEquiposBiomedicosByEquipo);
+router.get('/:id/movimientos', verificarToken, PERMISO, getMovimientosBiomedico);
+router.get('/:id', verificarToken, PERMISO, getEquipoBiomedicoById);
+router.post('/', verificarToken, PERMISO, createEquipoBiomedico);
+router.put('/:id', verificarToken, PERMISO, updateEquipoBiomedico);
 router.delete('/:id', verificarToken, verificarRol('admin'), deleteEquipoBiomedico);
 
 module.exports = router;

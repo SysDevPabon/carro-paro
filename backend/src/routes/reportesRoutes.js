@@ -7,14 +7,15 @@ const {
   getReporteGestion,
   getReporteGestionExcel
 } = require('../controllers/reportesController');
-const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarToken } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+const PERMISO = verificarPermisoDinamico('reportes');
 
-router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getReporteEquipo);
-router.get('/servicio/:servicio_id', verificarToken, verificarRol(...LECTURA), getReporteServicio);
-router.get('/utilizados/:equipo_id', verificarToken, verificarRol(...LECTURA), getReporteUtilizados);
-router.get('/gestion', verificarToken, verificarRol(...LECTURA), getReporteGestion);
-router.get('/gestion/excel', verificarToken, verificarRol(...LECTURA), getReporteGestionExcel);
+router.get('/equipo/:equipo_id', verificarToken, PERMISO, getReporteEquipo);
+router.get('/servicio/:servicio_id', verificarToken, PERMISO, getReporteServicio);
+router.get('/utilizados/:equipo_id', verificarToken, PERMISO, getReporteUtilizados);
+router.get('/gestion', verificarToken, PERMISO, getReporteGestion);
+router.get('/gestion/excel', verificarToken, PERMISO, getReporteGestionExcel);
 
 module.exports = router;

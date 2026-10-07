@@ -8,7 +8,6 @@ const api = axios.create({
 });
 
 // Token guardado solo en memoria — se pierde intencionalmente al recargar la página
-// Token guardado solo en memoria — se pierde intencionalmente al recargar la página
 let authToken = null;
 export const setAuthToken = (nuevoToken) => { authToken = nuevoToken; };
 
@@ -171,5 +170,10 @@ export const deleteEquipoBiomedico = (id) => api.delete(`/equipos-biomedicos/${i
 export const getMantenimientosByEquipo = (equipo_biomedico_id) => api.get(`/mantenimientos/equipo/${equipo_biomedico_id}`);
 export const getProximosMantenimientos = () => api.get('/mantenimientos/proximos');
 export const createMantenimiento = (data) => api.post('/mantenimientos', data);
+
+// Permisos por módulo y rol
+export const getMisModulos = () => api.get('/permisos/mis-modulos');
+export const getMatrizPermisos = () => api.get('/permisos');
+export const actualizarPermiso = (data) => api.put('/permisos', data);
 
 export default api;

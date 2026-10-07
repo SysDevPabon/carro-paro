@@ -7,14 +7,14 @@ const {
   getMovimientosPendientes,
   createMovimiento
 } = require('../controllers/movimientosController');
-const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarToken } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
-
-router.get('/', verificarToken, verificarRol(...LECTURA), getMovimientos);
-router.get('/pendientes', verificarToken, verificarRol(...LECTURA), getMovimientosPendientes);
-router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getMovimientosByEquipo);
-router.get('/:id', verificarToken, verificarRol(...LECTURA), getMovimientoById);
-router.post('/', verificarToken, verificarRol('admin', 'enfermeria'), createMovimiento);
+router.get('/', verificarToken, verificarPermisoDinamico('movimientos'), getMovimientos);
+// Pendientes lo usa la pantalla de Reposiciones (para elegir qué reponer), no Movimientos
+router.get('/pendientes', verificarToken, verificarPermisoDinamico('reposiciones'), getMovimientosPendientes);
+router.get('/equipo/:equipo_id', verificarToken, verificarPermisoDinamico('movimientos'), getMovimientosByEquipo);
+router.get('/:id', verificarToken, verificarPermisoDinamico('movimientos'), getMovimientoById);
+router.post('/', verificarToken, verificarPermisoDinamico('movimientos'), createMovimiento);
 
 module.exports = router;

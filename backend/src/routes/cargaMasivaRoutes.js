@@ -7,11 +7,11 @@ const {
   reabrirCarga
 } = require('../controllers/cargaMasivaController');
 const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-// Guarda el archivo en memoria — no se escribe a disco, solo se lee y se descarta
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB
+  limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const extensionesValidas = ['.xlsx', '.xls'];
     const valido = extensionesValidas.some(ext => file.originalname.toLowerCase().endsWith(ext));
@@ -20,18 +20,11 @@ const upload = multer({
   }
 });
 
-const AUTORIZADOS = ['admin', 'regente','enfermeria'];
+const PERMISO = verificarPermisoDinamico('carga_masiva');
 
-router.post('/validar/:equipo_id',
-  verificarToken, verificarRol(...AUTORIZADOS),
-  upload.single('archivo'), validarArchivo);
-
-router.post('/confirmar/:equipo_id',
-  verificarToken, verificarRol(...AUTORIZADOS),
-  confirmarCarga);
-
-router.patch('/reabrir/:equipo_id',
-  verificarToken, verificarRol('admin'),
-  reabrirCarga);
+router.post('/validar/:equipo_id', verificarToken, PERMISO, upload.single('archivo'), validarArchivo);
+router.post('/confirmar/:equipo_id', verificarToken, PERMISO, confirmarCarga);
+// Reabrir sigue exclusivo de admin, aparte del sistema de permisos — es una excepción deliberadamente más estricta
+router.patch('/reabrir/:equipo_id', verificarToken, verificarRol('admin'), reabrirCarga);
 
 module.exports = router;

@@ -6,11 +6,14 @@ const {
   createReposicion,
   getReposicionesByMovimiento
 } = require('../controllers/reposicionesController');
-const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarToken } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-router.get('/', verificarToken, verificarRol('admin', 'regente', 'supervisor'), getReposiciones);
-router.get('/movimiento/:movimiento_id', verificarToken, verificarRol('admin', 'regente', 'supervisor'), getReposicionesByMovimiento);
-router.get('/:id', verificarToken, verificarRol('admin', 'regente', 'supervisor'), getReposicionById);
-router.post('/', verificarToken, verificarRol('admin', 'regente'), createReposicion);
+const PERMISO = verificarPermisoDinamico('reposiciones');
+
+router.get('/', verificarToken, PERMISO, getReposiciones);
+router.get('/movimiento/:movimiento_id', verificarToken, PERMISO, getReposicionesByMovimiento);
+router.get('/:id', verificarToken, PERMISO, getReposicionById);
+router.post('/', verificarToken, PERMISO, createReposicion);
 
 module.exports = router;

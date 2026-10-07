@@ -8,15 +8,18 @@ const {
   getVerificacionesHoy,
   getUltimaVerificacion
 } = require('../controllers/verificacionesController');
-const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarToken } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor'];
+const PERMISO = verificarPermisoDinamico('verificaciones');
 
-router.get('/', verificarToken, verificarRol(...LECTURA), getVerificaciones);
-router.get('/hoy', verificarToken, verificarRol(...LECTURA), getVerificacionesHoy);
-router.get('/equipo/:equipo_id', verificarToken, verificarRol(...LECTURA), getVerificacionesByEquipo);
-router.get('/ultima/:equipo_id', verificarToken, verificarRol(...LECTURA), getUltimaVerificacion);
-router.get('/:id', verificarToken, verificarRol(...LECTURA), getVerificacionById);
-router.post('/', verificarToken, verificarRol('admin', 'enfermeria'), createVerificacion);
+router.get('/', verificarToken, PERMISO, getVerificaciones);
+// "Hoy" lo usa el Dashboard, no la pantalla de Verificaciones
+router.get('/hoy', verificarToken, verificarPermisoDinamico('dashboard'), getVerificacionesHoy);
+router.get('/equipo/:equipo_id', verificarToken, PERMISO, getVerificacionesByEquipo);
+// "Última" la usa Reportes para armar el FR-GAH-10, no Verificaciones
+router.get('/ultima/:equipo_id', verificarToken, verificarPermisoDinamico('reportes'), getUltimaVerificacion);
+router.get('/:id', verificarToken, PERMISO, getVerificacionById);
+router.post('/', verificarToken, PERMISO, createVerificacion);
 
 module.exports = router;

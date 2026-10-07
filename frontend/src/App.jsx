@@ -15,6 +15,7 @@ import Reportes from './pages/Reportes';
 import CargaMasiva from './pages/CargaMasiva';
 import EquiposBiomedicos from './pages/EquiposBiomedicos';
 import Configuracion from './pages/Configuracion';
+import Permisos from './pages/Permisos';
 
 function RutaProtegida({ children }) {
   const { usuario, empresaSeleccionada } = useAuth();
@@ -44,6 +45,7 @@ function AppRoutes() {
       <Route path="/carga-masiva" element={<RutaProtegida><CargaMasiva /></RutaProtegida>} />
       <Route path="/equipos-biomedicos" element={<RutaProtegida><EquiposBiomedicos /></RutaProtegida>} />
       <Route path="/configuracion" element={<RutaProtegida><Configuracion /></RutaProtegida>} />
+      <Route path="/permisos" element={<RutaProtegida><Permisos /></RutaProtegida>} />
     </Routes>
   );
 }

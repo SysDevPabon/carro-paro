@@ -22,6 +22,7 @@ const reposicionesRoutes = require('./routes/reposicionesRoutes');
 const verificacionesRoutes = require('./routes/verificacionesRoutes');
 const usuariosRoutes = require('./routes/usuariosRoutes');
 const auditoriaRoutes = require('./routes/auditoriaRoutes');
+const permisosRoutes = require('./routes/permisosRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -55,6 +56,7 @@ app.use('/api/reposiciones', reposicionesRoutes);
 app.use('/api/verificaciones', verificacionesRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/auditoria', auditoriaRoutes);
+app.use('/api/permisos', permisosRoutes);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);

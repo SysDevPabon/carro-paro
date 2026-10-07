@@ -5,13 +5,12 @@ const {
   getProximosMantenimientos,
   createMantenimiento
 } = require('../controllers/mantenimientosController');
-const { verificarToken, verificarRol } = require('../middlewares/auth');
+const { verificarToken } = require('../middlewares/auth');
+const { verificarPermisoDinamico } = require('../middlewares/permisoDinamico');
 
-const LECTURA = ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'];
-const GESTION = ['admin', 'regente', 'biomedico'];
-
-router.get('/proximos', verificarToken, verificarRol(...LECTURA), getProximosMantenimientos);
-router.get('/equipo/:equipo_biomedico_id', verificarToken, verificarRol(...LECTURA), getMantenimientosByEquipo);
-router.post('/', verificarToken, verificarRol(...GESTION), createMantenimiento);
+// "Próximos" lo usa el Dashboard; el resto pertenece al módulo de Equipos biomédicos
+router.get('/proximos', verificarToken, verificarPermisoDinamico('dashboard'), getProximosMantenimientos);
+router.get('/equipo/:equipo_biomedico_id', verificarToken, verificarPermisoDinamico('equipos_biomedicos'), getMantenimientosByEquipo);
+router.post('/', verificarToken, verificarPermisoDinamico('equipos_biomedicos'), createMantenimiento);
 
 module.exports = router;

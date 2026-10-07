@@ -1,27 +1,30 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getEmpresas } from '../services/api';
+import { getEmpresas, getMisModulos } from '../services/api';
 import {
   LayoutDashboard, HeartPulse, ClipboardList, ArrowUpDown,
   RefreshCw, CheckSquare, Building2, Users, ChevronLeft,
-  ChevronRight, LogOut, Shield, FileBarChart, Settings, Upload, Stethoscope
+  ChevronRight, LogOut, Shield, FileBarChart, Settings, Upload, Stethoscope, Lock
 } from 'lucide-react';
 
+// Los 9 módulos operativos controlan su visibilidad con moduloKey (permisos dinámicos).
+// Los 5 marcados soloAdmin quedan fuera del sistema nuevo — siempre exclusivos de admin.
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, roles: ['admin', 'enfermeria', 'supervisor', 'biomedico'] },
-  { path: '/items', label: 'Inventario', icon: ClipboardList, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, roles: ['admin', 'enfermeria', 'regente', 'supervisor', 'biomedico'] },
-  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, roles: ['admin', 'enfermeria', 'supervisor'] },
-  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, roles: ['admin', 'regente', 'supervisor'] },
-  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, roles: ['admin', 'enfermeria', 'supervisor'] },
-  { path: '/servicios', label: 'Servicios', icon: Building2, roles: ['admin'] },
-  { path: '/usuarios', label: 'Usuarios', icon: Users, roles: ['admin'] },
-  { path: '/auditoria', label: 'Auditoría', icon: Shield, roles: ['admin'] },
-  { path: '/reportes', label: 'Reportes', icon: FileBarChart, roles: ['admin', 'enfermeria', 'regente', 'supervisor'] },
-  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, roles: ['admin', 'regente', 'enfermeria'] },
-  { path: '/configuracion', label: 'Configuración', icon: Settings, roles: ['admin'] },
+  { path: '/', label: 'Dashboard', icon: LayoutDashboard, moduloKey: 'dashboard' },
+  { path: '/equipos', label: 'Equipos de Emergencia', icon: HeartPulse, moduloKey: 'equipos' },
+  { path: '/items', label: 'Inventario', icon: ClipboardList, moduloKey: 'inventario' },
+  { path: '/equipos-biomedicos', label: 'Equipos biomédicos', icon: Stethoscope, moduloKey: 'equipos_biomedicos' },
+  { path: '/movimientos', label: 'Movimientos', icon: ArrowUpDown, moduloKey: 'movimientos' },
+  { path: '/reposiciones', label: 'Reposiciones', icon: RefreshCw, moduloKey: 'reposiciones' },
+  { path: '/verificaciones', label: 'Verificaciones', icon: CheckSquare, moduloKey: 'verificaciones' },
+  { path: '/reportes', label: 'Reportes', icon: FileBarChart, moduloKey: 'reportes' },
+  { path: '/carga-masiva', label: 'Carga masiva', icon: Upload, moduloKey: 'carga_masiva' },
+  { path: '/servicios', label: 'Servicios', icon: Building2, soloAdmin: true },
+  { path: '/usuarios', label: 'Usuarios', icon: Users, soloAdmin: true },
+  { path: '/auditoria', label: 'Auditoría', icon: Shield, soloAdmin: true },
+  { path: '/configuracion', label: 'Configuración', icon: Settings, soloAdmin: true },
+  { path: '/permisos', label: 'Permisos', icon: Lock, soloAdmin: true },
 ];
 
 export default function MainLayout({ children }) {
@@ -31,6 +34,7 @@ export default function MainLayout({ children }) {
   const navigate = useNavigate();
 
   const [empresas, setEmpresas] = useState([]);
+  const [misModulos, setMisModulos] = useState([]);
   const esFarmacia = usuario?.rol === 'regente';
 
   useEffect(() => {
@@ -39,12 +43,20 @@ export default function MainLayout({ children }) {
     }
   }, [esFarmacia]);
 
+  useEffect(() => {
+    getMisModulos().then(res => setMisModulos(res.data)).catch(() => {});
+  }, [usuario?.rol]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
-  const itemsFiltrados = navItems.filter(item => item.roles.includes(usuario?.rol));
+  const itemsFiltrados = navItems.filter((item) => {
+    if (usuario?.rol === 'admin') return true;
+    if (item.soloAdmin) return false;
+    return misModulos.includes(item.moduloKey);
+  });
 
   return (
     <div className="flex h-screen bg-gray-100">
